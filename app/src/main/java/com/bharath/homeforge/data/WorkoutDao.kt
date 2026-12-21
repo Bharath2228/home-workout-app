@@ -75,6 +75,9 @@ abstract class WorkoutDao {
         restoreMeasurements(measurements)
     }
 
+    @Query("SELECT COUNT(*) FROM sessions WHERE startedAt >= :sinceMillis")
+    abstract suspend fun sessionCountSince(sinceMillis: Long): Int
+
     @Query("SELECT * FROM logged_sets ORDER BY loggedAt")
     abstract fun observeAllSets(): Flow<List<LoggedSet>>
 

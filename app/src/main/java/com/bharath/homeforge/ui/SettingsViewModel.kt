@@ -11,12 +11,14 @@ import androidx.lifecycle.AndroidViewModel
 import androidx.lifecycle.viewModelScope
 import com.bharath.homeforge.data.Backup
 import com.bharath.homeforge.data.BackupCodec
+import com.bharath.homeforge.data.CustomWorkoutRepository
 import com.bharath.homeforge.data.EquipmentRepository
 import com.bharath.homeforge.data.HealthSync
 import com.bharath.homeforge.data.HomeForgeDatabase
 import com.bharath.homeforge.data.RotationRepository
 import com.bharath.homeforge.data.RotationState
 import com.bharath.homeforge.data.UserPrefs
+import com.bharath.homeforge.data.ThemeMode
 import com.bharath.homeforge.data.UserPrefsRepository
 import com.bharath.homeforge.data.observeLevelStatus
 import com.bharath.homeforge.domain.Equipment
@@ -38,6 +40,7 @@ class SettingsViewModel(app: Application) : AndroidViewModel(app) {
     private val dao = HomeForgeDatabase.get(app).workoutDao()
     private val health = HealthSync(app, dao)
     private val equipmentRepo = EquipmentRepository.get(app)
+    private val customRepo = CustomWorkoutRepository.get(app)
 
     var backupMessage by mutableStateOf<String?>(null)
         private set
@@ -52,6 +55,7 @@ class SettingsViewModel(app: Application) : AndroidViewModel(app) {
                     sets = dao.allSetsOnce(),
                     measurements = dao.allMeasurementsOnce(),
                     plates = equipment.plates,
+                    customWorkouts = customRepo.workouts.value,
                 )
                 withContext(Dispatchers.IO) {
                     val stream = getApplication<Application>().contentResolver.openOutputStream(uri, "wt")
@@ -74,6 +78,7 @@ class SettingsViewModel(app: Application) : AndroidViewModel(app) {
                 val backup = BackupCodec.decode(text)
                 dao.replaceAll(backup.sessions, backup.sets, backup.measurements)
                 equipmentRepo.save(Equipment(backup.plates))
+                backup.customWorkouts?.let(customRepo::replaceAll)
                 "Restored ${backup.sessions.size} workouts. Use \"Sync past workouts\" to resend them to Health Connect."
             }.getOrElse { "Import failed: ${it.message}" }
         }
@@ -112,6 +117,22 @@ class SettingsViewModel(app: Application) : AndroidViewModel(app) {
         private set
 
     fun setGoal(goal: Goal) = userPrefsRepo.update { it.copy(goal = goal) }
+
+    fun setThemeMode(mode: ThemeMode) = userPrefsRepo.update { it.copy(themeMode = mode) }
+
+    fun setDimAfter(seconds: Int) = userPrefsRepo.update { it.copy(dimAfterSeconds = seconds) }
+
+    /** Speaks once when turned on, so you hear what it sounds like. */
+    fun setVoiceCues(enabled: Boolean) {
+        userPrefsRepo.update { it.copy(voiceCues = enabled) }
+        VoiceCoach.get(getApplication()).run { if (enabled) say("Voice cues are on.") else stop() }
+    }
+
+    fun setWeeklyCheckIn(enabled: Boolean) {
+        reminderMessage = null
+        userPrefsRepo.update { it.copy(weeklyCheckIn = enabled) }
+        ReminderScheduler.schedule(getApplication())
+    }
 
     fun setRestTimerEnabled(enabled: Boolean) = userPrefsRepo.update { it.copy(restTimerEnabled = enabled) }
 

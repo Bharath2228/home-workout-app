@@ -3,6 +3,7 @@ package com.bharath.homeforge.ui
 import android.app.Application
 import androidx.lifecycle.AndroidViewModel
 import androidx.lifecycle.viewModelScope
+import com.bharath.homeforge.data.CustomWorkoutRepository
 import com.bharath.homeforge.data.EquipmentRepository
 import com.bharath.homeforge.data.HomeForgeDatabase
 import com.bharath.homeforge.data.RotationRepository
@@ -12,6 +13,7 @@ import com.bharath.homeforge.data.UserPrefs
 import com.bharath.homeforge.data.UserPrefsRepository
 import com.bharath.homeforge.data.observeLevelStatus
 import com.bharath.homeforge.data.observeSchedule
+import com.bharath.homeforge.domain.CustomWorkout
 import com.bharath.homeforge.domain.Equipment
 import com.bharath.homeforge.domain.Level
 import com.bharath.homeforge.domain.LevelStatus
@@ -31,6 +33,7 @@ class RoutinesViewModel(app: Application) : AndroidViewModel(app) {
     val swaps: StateFlow<Map<String, Int>> = swapRepo.swaps
     val rotation: StateFlow<RotationState> = RotationRepository.get(app).rotation
     val userPrefs: StateFlow<UserPrefs> = userPrefsRepo.userPrefs
+    val customWorkouts: StateFlow<List<CustomWorkout>> = CustomWorkoutRepository.get(app).workouts
 
     val schedule: StateFlow<ScheduleResult> = dao
         .observeSchedule(userPrefsRepo.userPrefs)

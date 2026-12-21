@@ -4,6 +4,7 @@ import android.app.Application
 import android.content.Context
 import android.media.AudioManager
 import android.media.ToneGenerator
+import android.os.SystemClock
 import android.os.VibrationEffect
 import android.os.Vibrator
 import androidx.compose.runtime.getValue
@@ -17,10 +18,12 @@ import com.bharath.homeforge.data.ActiveExerciseSnapshot
 import com.bharath.homeforge.data.ActiveSetSnapshot
 import com.bharath.homeforge.data.ActiveWorkoutSnapshot
 import com.bharath.homeforge.data.ActiveWorkoutStore
+import com.bharath.homeforge.data.CustomWorkoutRepository
 import com.bharath.homeforge.data.EquipmentRepository
 import com.bharath.homeforge.data.HealthSync
 import com.bharath.homeforge.data.HomeForgeDatabase
 import com.bharath.homeforge.data.LoggedSet
+import com.bharath.homeforge.data.Measurement
 import com.bharath.homeforge.data.RotationRepository
 import com.bharath.homeforge.data.SwapRepository
 import com.bharath.homeforge.data.UserPrefsRepository
@@ -30,32 +33,44 @@ import com.bharath.homeforge.data.observeLevelStatus
 import com.bharath.homeforge.data.observeReadiness
 import com.bharath.homeforge.data.observeSchedule
 import com.bharath.homeforge.domain.Adaptation
+import com.bharath.homeforge.domain.CalorieEstimator
+import com.bharath.homeforge.domain.Circuit
+import com.bharath.homeforge.domain.CustomWorkout
 import com.bharath.homeforge.domain.Difficulty
 import com.bharath.homeforge.domain.Effort
 import com.bharath.homeforge.domain.Equipment
 import com.bharath.homeforge.domain.Exercise
 import com.bharath.homeforge.domain.ExerciseLibrary
 import com.bharath.homeforge.domain.GeneralWarmUp
+import com.bharath.homeforge.domain.Goal
 import com.bharath.homeforge.domain.GoalProfile
 import com.bharath.homeforge.domain.Level
 import com.bharath.homeforge.domain.LevelStatus
+import com.bharath.homeforge.domain.MeasurementType
 import com.bharath.homeforge.domain.PersonalRecords
 import com.bharath.homeforge.domain.PlannedExercise
+import com.bharath.homeforge.domain.Routine
 import com.bharath.homeforge.domain.RoutineGenerator
 import com.bharath.homeforge.domain.ScheduleResult
 import com.bharath.homeforge.domain.SetResult
 import com.bharath.homeforge.domain.Split
 import com.bharath.homeforge.domain.WarmUpMove
 import com.bharath.homeforge.domain.WarmUpSet
+import com.bharath.homeforge.domain.WorkoutShaper
 import com.bharath.homeforge.reminders.RestTimerNotifier
+import com.bharath.homeforge.widget.NextWorkoutWidget
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.launch
+import java.math.BigDecimal
+import java.math.RoundingMode
 import kotlin.math.ceil
+import kotlin.math.roundToInt
 
 class SetDraft(weight: String, reps: String, difficulty: Difficulty? = null) {
     var weight by mutableStateOf(weight)
@@ -82,13 +97,60 @@ class WorkoutDraft(
     val dayIndex: Int,
     val startedAt: Long,
     val warmUpMoves: List<WarmUpMove>,
+    /** The name of a workout you made yourself. */
+    val title: String? = null,
+    /** One set of each exercise in turn, round after round. */
+    val circuit: Boolean = false,
 ) {
+    val name: String get() = title ?: split.dayNames[dayIndex]
+
     val exercises = mutableStateListOf<ExerciseDraft>()
     val warmUpDone = mutableStateListOf<Boolean>().apply { addAll(List(warmUpMoves.size) { false }) }
     var nextId = 0
 
     var pausedAt by mutableStateOf<Long?>(null)
     var pausedMs by mutableStateOf(0L)
+
+    /** Seconds the workout has actually been running, not counting paused time. */
+    fun elapsedSeconds(now: Long): Long = ((pausedAt ?: now) - startedAt - pausedMs) / 1000
+
+    val totalSets: Int get() = exercises.sumOf { it.sets.size }
+    val doneSets: Int get() = exercises.sumOf { e -> e.sets.count { it.done } }
+
+    /** Total weight moved in finished sets. Bodyweight exercises don't add to it. */
+    val volumeKg: Double
+        get() = exercises.filter { it.planned.exercise.rig != null }.sumOf { e ->
+            e.sets.filter { it.done }.sumOf { (parseDecimal(it.weight) ?: 0.0) * (it.reps.toIntOrNull() ?: 0) }
+        }
+
+    /** The exercise to do now: the first unfinished one, or in a circuit the one furthest behind. */
+    val current: ExerciseDraft?
+        get() = if (circuit) {
+            Circuit.next(doneCounts, setCounts)?.let { exercises[it] }
+        } else {
+            var index = exercises.indexOfFirst { e -> e.sets.any { !it.done } }
+            // In a superset, its partner goes next once this one is a set ahead.
+            while (index in 0 until exercises.lastIndex && exercises[index].isSuperset &&
+                doneCounts[index] > doneCounts[index + 1] && doneCounts[index + 1] < setCounts[index + 1]
+            ) {
+                index++
+            }
+            exercises.getOrNull(index)
+        }
+
+    private val doneCounts get() = exercises.map { e -> e.sets.count { it.done } }
+    private val setCounts get() = exercises.map { it.sets.size }
+
+    val rounds: Int get() = setCounts.maxOrNull() ?: 0
+    val round: Int get() = (current?.sets?.count { it.done } ?: (rounds - 1)) + 1
+
+    /** How long to rest after a set of [exercise] that was just ticked. */
+    fun restAfter(exercise: ExerciseDraft): Int = when {
+        current == null -> 0
+        circuit -> Circuit.restSeconds(doneCounts, setCounts, exercise.sets.count { it.done })
+        exercise.isSuperset -> 0
+        else -> exercise.planned.restSeconds
+    }
 }
 
 class LogViewModel(app: Application) : AndroidViewModel(app) {
@@ -100,6 +162,8 @@ class LogViewModel(app: Application) : AndroidViewModel(app) {
     private val rotationRepo = RotationRepository.get(app)
     private val userPrefsRepo = UserPrefsRepository.get(app)
     private val activeWorkoutStore = ActiveWorkoutStore.get(app)
+    private val customRepo = CustomWorkoutRepository.get(app)
+    private val voice = VoiceCoach.get(app)
 
     val equipment: StateFlow<Equipment> = equipmentRepo.equipment
 
@@ -115,7 +179,60 @@ class LogViewModel(app: Application) : AndroidViewModel(app) {
 
     private var level = Level.INTERMEDIATE
 
+    val swaps = swapRepo.swaps
+    val rotation = rotationRepo.rotation
+
+    val customWorkouts: StateFlow<List<CustomWorkout>> = customRepo.workouts
+
+    val sessions: StateFlow<List<WorkoutSession>> = dao.observeSessions()
+        .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), emptyList())
+
+    val measurements: StateFlow<List<Measurement>> = dao.observeMeasurements()
+        .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), emptyList())
+
+    fun addWeight(kg: Double) {
+        // Also stores the weight for calorie estimates and sends it to Health Connect when connected.
+        viewModelScope.launch { runCatching { health.saveBodyWeight(kg) } }
+    }
+
+    /** Starts measuring progress from [currentKg]. [useWeightLossPlan] also switches the training goal. */
+    fun setWeightTarget(currentKg: Double, targetKg: Double, heightCm: Double?, useWeightLossPlan: Boolean) {
+        val prefs = userPrefsRepo.userPrefs.value
+        val sameTarget = prefs.targetWeightKg == targetKg && prefs.startWeightKg != null
+        if (measurements.value.lastOrNull { it.type == MeasurementType.BODY_WEIGHT.name }?.value != currentKg) addWeight(currentKg)
+        userPrefsRepo.update {
+            it.copy(
+                startWeightKg = if (sameTarget) it.startWeightKg else currentKg,
+                targetWeightKg = targetKg,
+                heightCm = heightCm,
+                goal = if (useWeightLossPlan) Goal.WEIGHT_LOSS else it.goal,
+            )
+        }
+    }
+
+    fun clearWeightTarget() = userPrefsRepo.update { it.copy(startWeightKg = null, targetWeightKg = null) }
+
+    /** The workout [start] would build, before weights are adapted to your history. */
+    fun routineFor(split: Split, dayIndex: Int, level: Level): Routine {
+        val prefs = userPrefsRepo.userPrefs.value
+        return RoutineGenerator.generate(
+            split,
+            dayIndex,
+            equipmentRepo.equipment.value,
+            SwapRepository.offsetsFor(swapRepo.swaps.value, split, dayIndex),
+            rotationRepo.rotation.value.block(),
+            prefs.goal,
+            level,
+            prefs.noEquipment,
+        )
+    }
+
+    fun customRoutine(workout: CustomWorkout, level: Level): Routine =
+        workout.toRoutine(equipmentRepo.equipment.value, userPrefsRepo.userPrefs.value.goal, level)
+
     fun setNoEquipment(value: Boolean) = userPrefsRepo.update { it.copy(noEquipment = value) }
+
+    fun setCircuit(value: Boolean) = userPrefsRepo.update { it.copy(circuit = value) }
 
     val warnings: StateFlow<List<String>> = dao.observeReadiness()
         .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), emptyList())
@@ -125,6 +242,11 @@ class LogViewModel(app: Application) : AndroidViewModel(app) {
 
     init {
         workout = restoreActiveWorkout()
+        // Keeps the home screen widget right after a workout, a deleted session or a change of plan.
+        viewModelScope.launch {
+            combine(dao.observeSchedule(userPrefsRepo.userPrefs), dao.observeSessions()) { _, _ -> }
+                .collect { NextWorkoutWidget.refresh(app) }
+        }
     }
 
     var message by mutableStateOf<String?>(null)
@@ -147,6 +269,8 @@ class LogViewModel(app: Application) : AndroidViewModel(app) {
     fun pause() {
         val draft = workout ?: return
         if (draft.pausedAt != null) return
+        stopWork()
+        voice.stop()
         draft.pausedAt = System.currentTimeMillis()
         if (restRemaining > 0) {
             pausedRestRemaining = restRemaining
@@ -167,23 +291,30 @@ class LogViewModel(app: Application) : AndroidViewModel(app) {
         persistActiveWorkout()
     }
 
-    fun start(split: Split, dayIndex: Int) {
+    /** [minutes] shortens the workout to fit; null does all of it. */
+    fun start(split: Split, dayIndex: Int, minutes: Int? = null) = begin(null, minutes) { routineFor(split, dayIndex, it) }
+
+    fun startCustom(workout: CustomWorkout, minutes: Int? = null) = begin(workout.name, minutes) { customRoutine(workout, it) }
+
+    /** Starts whatever the plan has next, for the home screen widget. Does nothing while a workout is running. */
+    fun startNext() {
+        if (workout != null) return
+        viewModelScope.launch {
+            val next = dao.observeSchedule(userPrefsRepo.userPrefs).first().nextDayIndex
+            if (workout == null) start(userPrefsRepo.userPrefs.value.program, next)
+        }
+    }
+
+    private fun begin(title: String?, minutes: Int?, routineAt: (Level) -> Routine) {
         viewModelScope.launch {
             message = null
-            val prefs = userPrefsRepo.userPrefs.value
             level = dao.observeLevelStatus(userPrefsRepo.userPrefs).first().level
-            val routine = RoutineGenerator.generate(
-                split,
-                dayIndex,
-                equipmentRepo.equipment.value,
-                SwapRepository.offsetsFor(swapRepo.swaps.value, split, dayIndex),
-                rotationRepo.rotation.value.block(),
-                prefs.goal,
-                level,
-                prefs.noEquipment,
-            )
+            val circuit = userPrefsRepo.userPrefs.value.circuit
+            val routine = WorkoutShaper.shape(routineAt(level), minutes, circuit)
             val movements = routine.items.map { it.exercise.movement }.toSet()
-            val draft = WorkoutDraft(split, dayIndex, System.currentTimeMillis(), GeneralWarmUp.movesFor(movements))
+            val draft = WorkoutDraft(
+                routine.split, routine.dayIndex, System.currentTimeMillis(), GeneralWarmUp.movesFor(movements), title, circuit,
+            )
             routine.items.forEach {
                 draft.exercises += buildExercise(draft, it.exercise, it.sets, it.reps)
             }
@@ -198,6 +329,12 @@ class LogViewModel(app: Application) : AndroidViewModel(app) {
         persistActiveWorkout()
     }
 
+    fun tickAllWarmUp() {
+        val list = workout?.warmUpDone ?: return
+        list.indices.forEach { list[it] = true }
+        persistActiveWorkout()
+    }
+
     fun toggleSuperset(exercise: ExerciseDraft) {
         exercise.isSuperset = !exercise.isSuperset
         persistActiveWorkout()
@@ -205,7 +342,21 @@ class LogViewModel(app: Application) : AndroidViewModel(app) {
 
     /** Called when a set is ticked done. A superset-linked exercise skips the rest until its partner finishes. */
     fun setDone(exercise: ExerciseDraft) {
-        if (!exercise.isSuperset) startRest(exercise.planned.restSeconds)
+        val draft = workout ?: return
+        val next = draft.current
+        val rest = draft.restAfter(exercise)
+        when {
+            next == null -> {
+                skipRest()
+                say("That was the last set. Well done.")
+            }
+            rest > 0 -> {
+                startRest(rest)
+                // Too short a rest for a warning at ten seconds, so name the next exercise right away.
+                if (rest < REST_WARNING_FROM && restRemaining > 0) say("Next, ${next.planned.exercise.name}.")
+            }
+            else -> say("Now ${next.planned.exercise.name}.")
+        }
         persistActiveWorkout()
     }
 
@@ -232,7 +383,9 @@ class LogViewModel(app: Application) : AndroidViewModel(app) {
 
     fun removeExercise(index: Int) {
         val list = workout?.exercises ?: return
-        if (index in list.indices) list.removeAt(index)
+        if (index !in list.indices) return
+        if (workSet in list[index].sets) stopWork()
+        list.removeAt(index)
         persistActiveWorkout()
     }
 
@@ -243,7 +396,9 @@ class LogViewModel(app: Application) : AndroidViewModel(app) {
     }
 
     fun removeLastSet(exercise: ExerciseDraft) {
-        if (exercise.sets.size > 1) exercise.sets.removeAt(exercise.sets.lastIndex)
+        if (exercise.sets.size <= 1) return
+        if (workSet == exercise.sets.last()) stopWork()
+        exercise.sets.removeAt(exercise.sets.lastIndex)
         persistActiveWorkout()
     }
 
@@ -255,13 +410,74 @@ class LogViewModel(app: Application) : AndroidViewModel(app) {
         persistActiveWorkout()
     }
 
+    /** The timed set being counted down right now, such as a plank. */
+    var workSet by mutableStateOf<SetDraft?>(null)
+        private set
+
+    var workRemaining by mutableIntStateOf(0)
+        private set
+
+    /** True during the few seconds given to get into position. */
+    var workPreparing by mutableStateOf(false)
+        private set
+
+    private var workJob: Job? = null
+
+    /** Counts a timed set down, ticks it done at zero and starts the rest. */
+    fun startWork(exercise: ExerciseDraft, set: SetDraft) {
+        val seconds = set.reps.toIntOrNull()?.takeIf { it in 1..3600 } ?: return
+        if (workout?.pausedAt != null) return
+        skipRest()
+        stopWork()
+        workSet = set
+        workJob = viewModelScope.launch {
+            workPreparing = true
+            say("${exercise.planned.exercise.name}, $seconds seconds. Get ready.")
+            countDown(GET_READY_SECONDS)
+            workPreparing = false
+            beep()
+            countDown(seconds) { left ->
+                when {
+                    left == 10 && seconds >= 20 -> say("10 seconds left.")
+                    left == seconds / 2 && seconds >= 40 -> say("Halfway.")
+                }
+            }
+            workSet = null
+            set.done = true
+            buzz()
+            beep()
+            setDone(exercise)
+        }
+    }
+
+    fun stopWork() {
+        workJob?.cancel()
+        workSet = null
+        workRemaining = 0
+        workPreparing = false
+    }
+
+    /** [onSecond] gets each remaining second once. */
+    private suspend fun countDown(seconds: Int, onSecond: (Int) -> Unit = {}) {
+        val endsAt = SystemClock.elapsedRealtime() + seconds * 1000L
+        var last = -1
+        do {
+            workRemaining = ceil((endsAt - SystemClock.elapsedRealtime()) / 1000.0).toInt().coerceAtLeast(0)
+            if (workRemaining != last) {
+                last = workRemaining
+                onSecond(last)
+            }
+            delay(100)
+        } while (SystemClock.elapsedRealtime() < endsAt)
+    }
+
     fun startRest(seconds: Int) {
         if (!userPrefsRepo.userPrefs.value.restTimerEnabled || seconds <= 0) return
         restEndsAt = System.currentTimeMillis() + seconds * 1000L
         restJob?.cancel()
         refreshRest()
         val app = getApplication<Application>()
-        val nextExercise = workout?.exercises?.firstOrNull { ex -> ex.sets.any { !it.done } }?.planned?.exercise?.name
+        val nextExercise = workout?.current?.planned?.exercise?.name
         RestTimerNotifier.notifyRest(app, restRemaining, nextExercise)
         restJob = viewModelScope.launch {
             var lastNotified = restRemaining
@@ -270,6 +486,7 @@ class LogViewModel(app: Application) : AndroidViewModel(app) {
                 refreshRest()
                 if (restRemaining != lastNotified) {
                     lastNotified = restRemaining
+                    if (restRemaining == 10 && seconds >= REST_WARNING_FROM) say("10 seconds. Next, ${nextSetText()}")
                     RestTimerNotifier.notifyRest(app, restRemaining, nextExercise)
                 }
             }
@@ -282,8 +499,7 @@ class LogViewModel(app: Application) : AndroidViewModel(app) {
         restEndsAt += seconds * 1000L
         refreshRest()
         val app = getApplication<Application>()
-        val nextExercise = workout?.exercises?.firstOrNull { ex -> ex.sets.any { !it.done } }?.planned?.exercise?.name
-        RestTimerNotifier.notifyRest(app, restRemaining, nextExercise)
+        RestTimerNotifier.notifyRest(app, restRemaining, workout?.current?.planned?.exercise?.name)
     }
 
     fun skipRest() {
@@ -293,9 +509,11 @@ class LogViewModel(app: Application) : AndroidViewModel(app) {
     }
 
     fun cancel() {
+        stopWork()
         skipRest()
         pausedRestRemaining = null
         workout = null
+        voice.stop()
         activeWorkoutStore.clear()
         RestTimerNotifier.cancelRest(getApplication())
     }
@@ -312,7 +530,7 @@ class LogViewModel(app: Application) : AndroidViewModel(app) {
                     sessionId = 0,
                     exerciseName = exercise.planned.exercise.name,
                     setNumber = index + 1,
-                    weightKg = if (exercise.planned.exercise.rig == null) null else set.weight.toDoubleOrNull(),
+                    weightKg = if (exercise.planned.exercise.rig == null) null else parseDecimal(set.weight),
                     reps = reps,
                     loggedAt = now,
                     difficulty = set.difficulty?.name,
@@ -323,6 +541,7 @@ class LogViewModel(app: Application) : AndroidViewModel(app) {
             message = "Tick at least one set as done before finishing."
             return
         }
+        stopWork()
         skipRest()
         viewModelScope.launch {
             val previous = dao.allSetsOnce().map { Effort(it.exerciseName, it.weightKg, it.reps) }
@@ -335,18 +554,19 @@ class LogViewModel(app: Application) : AndroidViewModel(app) {
                     splitName = draft.split.name,
                     dayIndex = draft.dayIndex,
                     warmUpDone = draft.warmUpDone.all { it },
+                    title = draft.title,
                 ),
                 sets,
             )
             val durationSecs = maxOf(0L, (endedAt - draft.startedAt) / 1000L)
             val totalVolume = sets.sumOf { (it.weightKg ?: 0.0) * it.reps }
-            val dayName = draft.split.dayNames[draft.dayIndex]
+            val dayName = draft.name
 
             workout = null
             activeWorkoutStore.clear()
 
             val recordText = if (records.isEmpty()) "" else " New PR: ${records.joinToString { effortText(it) }}."
-            val saved = "Workout saved (${sets.size} sets, ${durationText(endedAt - draft.startedAt)}).$recordText"
+            val saved = "Workout saved (${setsText(sets.size)}, ${durationText(endedAt - draft.startedAt)}).$recordText"
             var synced = false
             message = if (health.enabled) {
                 runCatching { health.syncSessionIfEnabled(sessionId) }.fold(
@@ -367,6 +587,9 @@ class LogViewModel(app: Application) : AndroidViewModel(app) {
                 totalVolumeKg = totalVolume,
                 newRecords = records,
                 syncedToHealthConnect = synced,
+                activeKcal = health.bodyWeightKg?.let {
+                    CalorieEstimator.activeKcal(it, durationSecs / 60.0, userPrefsRepo.userPrefs.value.goal).roundToInt()
+                },
             )
         }
     }
@@ -401,9 +624,13 @@ class LogViewModel(app: Application) : AndroidViewModel(app) {
                 sets = suggestion.sets,
                 reps = suggestion.reps,
                 weightKg = weight,
-                restSeconds = GoalProfile.restSeconds(userPrefsRepo.userPrefs.value.goal, exercise.movement),
+                restSeconds = if (draft.circuit) {
+                    WorkoutShaper.STATION_REST_SECONDS
+                } else {
+                    GoalProfile.restSeconds(userPrefsRepo.userPrefs.value.goal, exercise.movement)
+                },
             ),
-            lastText = lastText(history.firstOrNull().orEmpty()),
+            lastText = lastText(history.firstOrNull().orEmpty(), if (exercise.timed) "sec" else "reps"),
             note = suggestion.reason,
             sets = List(suggestion.sets) { SetDraft(weight?.let(::formatKg).orEmpty(), suggestion.reps.last.toString()) },
         )
@@ -415,26 +642,47 @@ class LogViewModel(app: Application) : AndroidViewModel(app) {
 
     private fun alertRestOver() {
         val context = getApplication<Application>()
-        val nextExercise = workout?.exercises?.firstOrNull { ex -> ex.sets.any { !it.done } }?.planned?.exercise?.name
-        RestTimerNotifier.notifyRestFinished(context, nextExercise)
+        RestTimerNotifier.notifyRestFinished(context, workout?.current?.planned?.exercise?.name)
+        buzz()
+        beep()
+        say("Rest over.")
+    }
+
+    /** Speaks after a short gap, so the beep before it stays audible. */
+    private fun say(text: String) {
+        if (userPrefsRepo.userPrefs.value.voiceCues) voice.say(text)
+    }
+
+    private fun nextSetText(): String {
+        val next = workout?.current ?: return ""
+        val set = next.sets.firstOrNull { !it.done } ?: return ""
+        val weight = if (next.planned.exercise.rig != null) parseDecimal(set.weight)?.let { ", ${formatKg(it)} kilos" }.orEmpty() else ""
+        val amount = "${set.reps} ${if (next.planned.exercise.timed) "seconds" else "reps"}"
+        return "${next.planned.exercise.name}, $amount$weight."
+    }
+
+    private fun buzz() {
         runCatching {
-            val vibrator = context.getSystemService(Context.VIBRATOR_SERVICE) as Vibrator
+            val vibrator = getApplication<Application>().getSystemService(Context.VIBRATOR_SERVICE) as Vibrator
             vibrator.vibrate(VibrationEffect.createOneShot(600, VibrationEffect.DEFAULT_AMPLITUDE))
         }
+    }
+
+    private fun beep() {
         runCatching {
             ToneGenerator(AudioManager.STREAM_NOTIFICATION, 80).startTone(ToneGenerator.TONE_PROP_BEEP2, 400)
         }
     }
 
     private fun effortText(effort: Effort): String =
-        if (effort.weightKg != null) "${effort.exercise} ${formatKg(effort.weightKg)} kg x ${effort.reps}"
-        else "${effort.exercise} ${effort.reps} reps"
+        if (effort.weightKg != null) "${effort.exercise} ${formatKg(effort.weightKg)} kg × ${effort.reps}"
+        else "${effort.exercise} ${effort.reps} ${ExerciseLibrary.unitFor(effort.exercise)}"
 
-    private fun lastText(last: List<SetResult>): String? {
+    private fun lastText(last: List<SetResult>, unit: String): String? {
         if (last.isEmpty()) return null
         val weight = last.mapNotNull { it.weightKg }.maxOrNull()
         val reps = last.joinToString(", ") { it.reps.toString() }
-        return if (weight != null) "Last time: ${formatKg(weight)} kg x $reps" else "Last time: $reps reps"
+        return if (weight != null) "Last time: ${formatKg(weight)} kg × $reps" else "Last time: $reps $unit"
     }
 
     /** Saves the in-progress workout to disk so it survives the app process being killed. Call after each edit. */
@@ -448,6 +696,8 @@ class LogViewModel(app: Application) : AndroidViewModel(app) {
             ActiveWorkoutSnapshot(
                 splitName = draft.split.name,
                 dayIndex = draft.dayIndex,
+                title = draft.title,
+                circuit = draft.circuit,
                 startedAt = draft.startedAt,
                 pausedAt = draft.pausedAt,
                 pausedMs = draft.pausedMs,
@@ -479,7 +729,7 @@ class LogViewModel(app: Application) : AndroidViewModel(app) {
         val snapshot = activeWorkoutStore.load() ?: return null
         val split = runCatching { Split.valueOf(snapshot.splitName) }.getOrNull() ?: return null
         val warmUpMoves = snapshot.warmUpMoveNames.zip(snapshot.warmUpMoveDetails) { n, d -> WarmUpMove(n, d) }
-        val draft = WorkoutDraft(split, snapshot.dayIndex, snapshot.startedAt, warmUpMoves)
+        val draft = WorkoutDraft(split, snapshot.dayIndex, snapshot.startedAt, warmUpMoves, snapshot.title, snapshot.circuit)
         draft.pausedAt = snapshot.pausedAt
         draft.pausedMs = snapshot.pausedMs
         draft.nextId = snapshot.nextId
@@ -511,6 +761,11 @@ class LogViewModel(app: Application) : AndroidViewModel(app) {
         }
         return draft.takeIf { it.exercises.isNotEmpty() }
     }
+
+    private companion object {
+        const val GET_READY_SECONDS = 5
+        const val REST_WARNING_FROM = 25
+    }
 }
 
 data class WorkoutSummary(
@@ -520,9 +775,12 @@ data class WorkoutSummary(
     val totalVolumeKg: Double,
     val newRecords: List<Effort>,
     val syncedToHealthConnect: Boolean,
+    /** Rough estimate. Null until a body weight is saved. */
+    val activeKcal: Int?,
 )
 
+/** Up to two decimals, with no trailing zeros: 12, 12.5, 1.25. */
 fun formatKg(kg: Double): String =
-    if (kg == kg.toLong().toDouble()) kg.toLong().toString() else kg.toString()
+    BigDecimal(kg).setScale(2, RoundingMode.HALF_UP).stripTrailingZeros().toPlainString()
 
 fun formatClock(totalSeconds: Int): String = "%d:%02d".format(totalSeconds / 60, totalSeconds % 60)

@@ -1,3 +1,9 @@
 <resources>
     <string name="app_name">HomeForge</string>
+    <string name="widget_description">Your next workout and weekly streak, with a button to start.</string>
+    <string name="widget_start">Start</string>
+    <!-- Shown in the widget picker and until the first update. -->
+    <string name="widget_sample_day">Next workout</string>
+    <string name="widget_sample_title">Full Body A</string>
+    <string name="widget_sample_streak">Open the app to load your plan</string>
 </resources>

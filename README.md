@@ -5,6 +5,14 @@ the phone, so it works offline.
 
 ## Features
 
+### Today
+- One screen with this week's training days, the next workout and a start button.
+- Set a goal weight and log weigh-ins. The app averages them, shows your weekly rate and roughly how long is left,
+  and tells you if you are losing too fast. A goal below the healthy range for your height isn't accepted.
+- Short on time: pick 30, 20 or 15 minutes and the workout keeps its main exercises with fewer sets and shorter rests.
+- Circuit mode: one set of each exercise, round after round, with 15 seconds between exercises and a minute between rounds.
+- A home screen widget with the next workout, your weekly streak and a Start button (Settings > Add widget).
+
 ### Your equipment
 - Enter your plates (weight and count, as the total you own). Add, remove or change them any time.
 - Every suggested weight is one you can really build. Three set-ups are handled: a single dumbbell, a pair of
@@ -27,28 +35,39 @@ the phone, so it works offline.
 - Three levels: Beginner, Intermediate, Advanced. Level changes the exercises, the number of sets and where new
   exercises start. You move up automatically after 24 completed workouts (Intermediate) and 72 (Advanced), or you
   can pick your level yourself.
+- With plates to use, the main lifts are loaded exercises that can keep getting heavier; bodyweight versions are a swap away.
 - A no-equipment mode that builds workouts from bodyweight exercises only.
-- Training goals (strength, muscle gain, weight loss) that set rep ranges and rest times.
+- Training goals (strength, muscle gain, weight loss) that set rep ranges and rest times. Weight loss keeps the main
+  lifts heavy, shortens rests and ends each workout with a cardio finisher (low impact for beginners).
 - Exercise variations rotate every 4 weeks. You can also swap any exercise yourself.
+- Build your own workouts with the exercises, sets and reps you want, and start them from Plan or Today. They count
+  toward your streak and level but don't move the plan forward.
 
 ### Exercises
-- 96 exercises across squat, hinge, lunge, push, horizontal pull, vertical (lat) pull, biceps, triceps,
-  shoulders, core and calves, each a genuine beginner-to-advanced progression rather than an arbitrary list.
+- 104 exercises across squat, hinge, lunge, push, horizontal pull, vertical (lat) pull, biceps, triceps,
+  shoulders, core, calves and cardio, each a genuine beginner-to-advanced progression rather than an arbitrary list.
 - Step-by-step instructions, form cues and common mistakes for every exercise.
-- Pictures for 22 exercises, with credits (see below), and a button that opens a video search for any exercise.
+- An animated drawing for every exercise, made in code, with the working part in green. 22 exercises also have photos,
+  with credits (see below), and a button opens a video search for any exercise.
 
 ### Logging a workout
 - Log weight and reps for each set, with last time's result shown.
 - Add, remove and reorder exercises and sets during a workout.
 - **Add Exercise picker** with a live search bar and muscle-group filter chips (Push, Pull, Legs, Arms,
-  Shoulders, Core) so you can find exercises instantly by name or category.
+  Shoulders, Core, Cardio) so you can find exercises instantly by name or category.
 - Rate how a set felt (easy, OK, hard) once you tick it done. Weight and rep suggestions use that alongside your
   reps: a hard set holds the weight even if you hit every rep, and an easy set can jump further.
 - Link an exercise to the next one as a superset: no rest timer between them, only after the pair.
 - A rest timer starts when you tick a set, with vibration and a beep when it ends. The countdown also runs on
   the **lock screen as an ongoing notification** so you can see how long is left without unlocking the phone.
+- Voice cues speak countdowns, halfway and ten-second calls and the next exercise, using the phone's own speech engine.
+  Turn them off in Settings.
 - Weight, sets and reps adapt to how your last sessions went, and each change shows a short reason: weight up,
   hold, one step lighter, a deload after three stalled sessions, or an extra set once you reach your heaviest load.
+- Timed exercises such as planks have their own countdown, with a few seconds to get into position.
+- The workout clock, finished sets and rest countdown stay visible on every tab while a workout is running.
+- The screen stays on during a workout and dims after 30 seconds without a touch to save battery. Touching it, or a
+  rest ending, brightens it, and it stays bright during a timed hold. Change the delay or turn it off in Settings.
 - Pause a workout (phone call, interruption) and resume later; the paused time isn't counted in the length.
 - The in-progress workout is saved as you go, so it survives the app being closed or killed, not just backgrounded.
 - Edit or delete past workouts and sets.
@@ -63,6 +82,10 @@ the phone, so it works offline.
   (`weight × (1 + reps / 30)`), so you can compare strength across different rep ranges.
 - Personal-record messages when you finish a workout, and a weekly streak.
 - Body weight and measurements (waist, chest, upper arm, thigh) over time.
+- A weekly check-in: workouts done against planned, weight lifted, average body weight and new records compared with the
+  week before, plus one suggestion. It can arrive as a notification on Sunday evening.
+- Progress photos, two side by side. They stay in the app's private storage: not in the gallery, the backup file or
+  the phone's cloud backup, and their location data is removed.
 - Warnings for six training days in a row, a sharp jump in weekly sets and long breaks.
 
 ### Health Connect (optional)
@@ -71,9 +94,9 @@ the phone, so it works offline.
 - Deleting or editing a workout updates Health Connect. Needs a real phone with Health Connect.
 
 ### Everything else
-- Reminders on your training days.
+- Reminders on your training days, skipped if you already trained or are training.
 - Backup: export your data to a file and import it again.
-- A welcome screen that sets your level, plan and goal. Light and dark themes.
+- A welcome screen that sets your level, plan and goal. Light and dark themes, following the phone or set in the app.
 
 ## Picture credits
 
@@ -85,11 +108,10 @@ Settings > Picture credits, and in `app/src/main/java/com/bharath/homeforge/doma
 ## Limits
 
 - Calories are a rough estimate, not a measurement. Heart rate comes only from a wearable.
-- Reminders can arrive a few minutes late and don't check whether you already trained.
-- Some exercises have no picture yet, only written instructions.
+- Reminders can arrive a few minutes late.
+- Voice cues are in English and need a speech engine on the phone; most have one.
+- Uninstalling the app deletes your progress photos. They have no other copy.
 - Data lives on the phone. Use Settings > Backup to keep a copy.
-- Supersets still log each exercise's sets one after another (no rest in between); they don't make you alternate
-  single sets back and forth.
 
 ## Tech
 

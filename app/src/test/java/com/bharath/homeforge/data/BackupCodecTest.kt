@@ -1,5 +1,7 @@
 package com.bharath.homeforge.data
 
+import com.bharath.homeforge.domain.CustomExercise
+import com.bharath.homeforge.domain.CustomWorkout
 import com.bharath.homeforge.domain.Plate
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNull
@@ -24,6 +26,15 @@ class BackupCodecTest {
         val decoded = BackupCodec.decode(BackupCodec.encode(backup))
         assertEquals(backup, decoded)
         assertNull(decoded.sets[1].weightKg)
+    }
+
+    @Test
+    fun roundTripKeepsYourOwnWorkouts() {
+        val own = backup.copy(
+            sessions = listOf(backup.sessions[0].copy(splitName = "CUSTOM", title = "Quick arms")),
+            customWorkouts = listOf(CustomWorkout(5, "Quick arms", listOf(CustomExercise("Hammer curl", 3, 8, 12)))),
+        )
+        assertEquals(own, BackupCodec.decode(BackupCodec.encode(own)))
     }
 
     @Test

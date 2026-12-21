@@ -124,7 +124,7 @@ class HealthConnectManager(private val context: Context) {
     ): ExerciseSessionRecord {
         val split = runCatching { Split.valueOf(item.session.splitName) }.getOrNull()
         val dayName = split?.dayNames?.getOrNull(item.session.dayIndex)
-        val title = listOfNotNull("HomeForge", split?.label, dayName).joinToString(" - ")
+        val title = (item.session.title?.let { listOf("HomeForge", it) } ?: listOfNotNull("HomeForge", split?.label, dayName)).joinToString(" - ")
 
         return ExerciseSessionRecord(
             startTime = window.start,
@@ -205,13 +205,14 @@ class HealthConnectManager(private val context: Context) {
         Movement.CORE ->
             if (exercise.timed) ExerciseSegment.EXERCISE_SEGMENT_TYPE_PLANK else ExerciseSegment.EXERCISE_SEGMENT_TYPE_OTHER_WORKOUT
         Movement.CALF -> ExerciseSegment.EXERCISE_SEGMENT_TYPE_OTHER_WORKOUT
+        Movement.CONDITIONING -> ExerciseSegment.EXERCISE_SEGMENT_TYPE_OTHER_WORKOUT
     }
 
     private fun summary(sets: List<LoggedSet>): String =
         sets.sortedBy { it.id }.groupBy { it.exerciseName }.entries.joinToString("\n") { (name, exerciseSets) ->
             val weight = exerciseSets.mapNotNull { it.weightKg }.maxOrNull()
             val reps = exerciseSets.joinToString(", ") { it.reps.toString() }
-            if (weight != null) "$name: ${formatKg(weight)} kg x $reps" else "$name: $reps reps"
+            if (weight != null) "$name: ${formatKg(weight)} kg x $reps" else "$name: $reps ${ExerciseLibrary.unitFor(name)}"
         }
 
     companion object {

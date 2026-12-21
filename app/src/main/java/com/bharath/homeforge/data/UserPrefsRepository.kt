@@ -10,6 +10,8 @@ import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import java.time.LocalDate
 
+enum class ThemeMode(val label: String) { SYSTEM("Same as phone"), LIGHT("Light"), DARK("Dark") }
+
 /** [trainingDays] use 1 = Monday ... 7 = Sunday. [startEpochDay] is when the current plan began. */
 data class UserPrefs(
     val program: Split = Split.FULL_BODY,
@@ -25,6 +27,19 @@ data class UserPrefs(
     val remindersEnabled: Boolean = false,
     val reminderHour: Int = 18,
     val reminderMinute: Int = 0,
+    val themeMode: ThemeMode = ThemeMode.SYSTEM,
+    /** Seconds without a touch before the screen dims during a workout. 0 never dims. */
+    val dimAfterSeconds: Int = 30,
+    /** Your weight when you set the target, so progress can be measured from it. */
+    val startWeightKg: Double? = null,
+    val targetWeightKg: Double? = null,
+    val heightCm: Double? = null,
+    /** Speaks countdowns and the next exercise during a workout. */
+    val voiceCues: Boolean = true,
+    /** Go round all exercises instead of finishing one before the next. */
+    val circuit: Boolean = false,
+    /** A notification on Sunday evening with the week's check-in. */
+    val weeklyCheckIn: Boolean = true,
 )
 
 class UserPrefsRepository private constructor(context: Context) {
@@ -50,6 +65,14 @@ class UserPrefsRepository private constructor(context: Context) {
             .putBoolean(KEY_REMINDERS, updated.remindersEnabled)
             .putInt(KEY_HOUR, updated.reminderHour)
             .putInt(KEY_MINUTE, updated.reminderMinute)
+            .putString(KEY_THEME, updated.themeMode.name)
+            .putInt(KEY_DIM, updated.dimAfterSeconds)
+            .putString(KEY_START_WEIGHT, updated.startWeightKg?.toString())
+            .putString(KEY_TARGET_WEIGHT, updated.targetWeightKg?.toString())
+            .putString(KEY_HEIGHT, updated.heightCm?.toString())
+            .putBoolean(KEY_VOICE, updated.voiceCues)
+            .putBoolean(KEY_CIRCUIT, updated.circuit)
+            .putBoolean(KEY_CHECK_IN, updated.weeklyCheckIn)
             .apply()
     }
 
@@ -90,6 +113,15 @@ class UserPrefsRepository private constructor(context: Context) {
             remindersEnabled = store.getBoolean(KEY_REMINDERS, defaults.remindersEnabled),
             reminderHour = store.getInt(KEY_HOUR, defaults.reminderHour),
             reminderMinute = store.getInt(KEY_MINUTE, defaults.reminderMinute),
+            themeMode = runCatching { ThemeMode.valueOf(store.getString(KEY_THEME, null).orEmpty()) }
+                .getOrDefault(defaults.themeMode),
+            dimAfterSeconds = store.getInt(KEY_DIM, defaults.dimAfterSeconds),
+            startWeightKg = store.getString(KEY_START_WEIGHT, null)?.toDoubleOrNull(),
+            targetWeightKg = store.getString(KEY_TARGET_WEIGHT, null)?.toDoubleOrNull(),
+            heightCm = store.getString(KEY_HEIGHT, null)?.toDoubleOrNull(),
+            voiceCues = store.getBoolean(KEY_VOICE, defaults.voiceCues),
+            circuit = store.getBoolean(KEY_CIRCUIT, defaults.circuit),
+            weeklyCheckIn = store.getBoolean(KEY_CHECK_IN, defaults.weeklyCheckIn),
         )
     }
 
@@ -107,6 +139,14 @@ class UserPrefsRepository private constructor(context: Context) {
         private const val KEY_REMINDERS = "reminders"
         private const val KEY_HOUR = "reminder_hour"
         private const val KEY_MINUTE = "reminder_minute"
+        private const val KEY_THEME = "theme_mode"
+        private const val KEY_DIM = "dim_after_seconds"
+        private const val KEY_START_WEIGHT = "start_weight_kg"
+        private const val KEY_TARGET_WEIGHT = "target_weight_kg"
+        private const val KEY_HEIGHT = "height_cm"
+        private const val KEY_VOICE = "voice_cues"
+        private const val KEY_CIRCUIT = "circuit"
+        private const val KEY_CHECK_IN = "weekly_check_in"
 
         @Volatile
         private var instance: UserPrefsRepository? = null

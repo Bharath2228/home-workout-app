@@ -1,4 +1,12 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
     <color name="ic_launcher_background">#22252B</color>
+
+    <!-- The widget can't read the Compose theme, so these repeat its colours. -->
+    <color name="widget_surface">#FFFFFF</color>
+    <color name="widget_text">#13201B</color>
+    <color name="widget_muted">#56665E</color>
+    <color name="widget_accent">#835500</color>
+    <color name="widget_button">#0E5C45</color>
+    <color name="widget_on_button">#FFFFFF</color>
 </resources>

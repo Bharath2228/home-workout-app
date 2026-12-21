@@ -6,12 +6,10 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
-import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.items
@@ -43,11 +41,10 @@ import androidx.compose.ui.unit.dp
 import com.bharath.homeforge.domain.Exercise
 import com.bharath.homeforge.domain.ExerciseLibrary
 import com.bharath.homeforge.domain.Movement
-import com.bharath.homeforge.ui.theme.TagPill
 
 @Composable
 fun ExercisePicker(noEquipment: Boolean, onPick: (Exercise) -> Unit, onDismiss: () -> Unit) {
-    val categories = listOf("All", "Push", "Pull", "Legs", "Arms", "Shoulders", "Core")
+    val categories = listOf("All", "Push", "Pull", "Legs", "Arms", "Shoulders", "Core", "Cardio")
     var searchQuery by remember { mutableStateOf("") }
     var selectedCategory by remember { mutableStateOf("All") }
 
@@ -58,6 +55,7 @@ fun ExercisePicker(noEquipment: Boolean, onPick: (Exercise) -> Unit, onDismiss: 
         "Arms" -> movement in listOf(Movement.BICEP, Movement.TRICEP)
         "Shoulders" -> movement == Movement.SHOULDER_ISOLATION
         "Core" -> movement == Movement.CORE
+        "Cardio" -> movement == Movement.CONDITIONING
         else -> true
     }
 
@@ -73,7 +71,7 @@ fun ExercisePicker(noEquipment: Boolean, onPick: (Exercise) -> Unit, onDismiss: 
         onDismissRequest = onDismiss,
         title = {
             Text(
-                "Add Exercise",
+                "Add exercise",
                 style = MaterialTheme.typography.titleLarge,
                 fontWeight = FontWeight.Bold,
             )
@@ -115,8 +113,8 @@ fun ExercisePicker(noEquipment: Boolean, onPick: (Exercise) -> Unit, onDismiss: 
                             label = { Text(cat, style = MaterialTheme.typography.labelMedium) },
                             shape = RoundedCornerShape(20.dp),
                             colors = FilterChipDefaults.filterChipColors(
-                                selectedContainerColor = MaterialTheme.colorScheme.primary.copy(alpha = 0.15f),
-                                selectedLabelColor = MaterialTheme.colorScheme.primary,
+                                selectedContainerColor = MaterialTheme.colorScheme.primaryContainer,
+                                selectedLabelColor = MaterialTheme.colorScheme.onPrimaryContainer,
                             ),
                         )
                     }
@@ -162,29 +160,23 @@ fun ExercisePicker(noEquipment: Boolean, onPick: (Exercise) -> Unit, onDismiss: 
                                 shape = RoundedCornerShape(10.dp),
                             ) {
                                 Row(
-                                    Modifier.padding(horizontal = 14.dp, vertical = 10.dp),
+                                    Modifier.padding(8.dp),
                                     verticalAlignment = Alignment.CenterVertically,
-                                    horizontalArrangement = Arrangement.SpaceBetween,
+                                    horizontalArrangement = Arrangement.spacedBy(12.dp),
                                 ) {
+                                    ExerciseThumbnail(exercise)
                                     Column(Modifier.weight(1f)) {
                                         Text(
                                             text = exercise.name,
                                             style = MaterialTheme.typography.bodyMedium,
                                             fontWeight = FontWeight.SemiBold,
                                         )
-                                        if (exercise.prop != null) {
-                                            Text(
-                                                text = "Needs: ${exercise.prop}",
-                                                style = MaterialTheme.typography.labelSmall,
-                                                color = MaterialTheme.colorScheme.onSurfaceVariant,
-                                            )
-                                        }
+                                        Text(
+                                            text = listOfNotNull(exercise.movement.label, exercise.prop?.let { "needs $it" }).joinToString(", "),
+                                            style = MaterialTheme.typography.bodySmall,
+                                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                        )
                                     }
-                                    Spacer(Modifier.width(8.dp))
-                                    TagPill(
-                                        text = exercise.movement.label,
-                                        color = MaterialTheme.colorScheme.primary,
-                                    )
                                 }
                             }
                         }

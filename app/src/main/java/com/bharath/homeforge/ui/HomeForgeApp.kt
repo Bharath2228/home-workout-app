@@ -2,15 +2,15 @@ package com.bharath.homeforge.ui
 
 import android.content.Context
 import android.net.Uri
-import androidx.compose.foundation.border
+import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ShowChart
-import androidx.compose.material.icons.filled.EditNote
 import androidx.compose.material.icons.filled.FitnessCenter
 import androidx.compose.material.icons.filled.Settings
+import androidx.compose.material.icons.filled.Today
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.NavigationBar
@@ -29,6 +29,8 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.unit.dp
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import androidx.lifecycle.viewmodel.compose.viewModel
 import androidx.navigation.NavGraph.Companion.findStartDestination
 import androidx.navigation.NavType
 import androidx.navigation.compose.NavHost
@@ -36,9 +38,12 @@ import androidx.navigation.compose.composable
 import androidx.navigation.compose.currentBackStackEntryAsState
 import androidx.navigation.compose.rememberNavController
 import androidx.navigation.navArgument
+import com.bharath.homeforge.LaunchRequest
 import com.bharath.homeforge.data.UserPrefsRepository
 import com.bharath.homeforge.reminders.ReminderScheduler
+import com.bharath.homeforge.ui.screens.ActiveWorkoutBanner
 import com.bharath.homeforge.ui.screens.CalendarScreen
+import com.bharath.homeforge.ui.screens.CheckInScreen
 import com.bharath.homeforge.ui.screens.CreditsScreen
 import com.bharath.homeforge.ui.screens.ExerciseDetailScreen
 import com.bharath.homeforge.ui.screens.HistoryScreen
@@ -47,25 +52,28 @@ import com.bharath.homeforge.ui.screens.OnboardingScreen
 import com.bharath.homeforge.ui.screens.ProgressScreen
 import com.bharath.homeforge.ui.screens.RoutinesScreen
 import com.bharath.homeforge.ui.screens.SettingsScreen
+import com.bharath.homeforge.ui.screens.WorkoutEditorScreen
 
 private const val HISTORY_ROUTE = "history"
 private const val EXERCISE_ROUTE = "exercise"
 private const val CREDITS_ROUTE = "credits"
 private const val CALENDAR_ROUTE = "calendar"
+private const val CHECK_IN_ROUTE = "check_in"
+private const val EDITOR_ROUTE = "workout"
 
 private enum class Tab(val route: String, val label: String, val icon: ImageVector) {
-    Routines("routines", "Routines", Icons.Filled.FitnessCenter),
-    Log("log", "Workout", Icons.Filled.EditNote),
+    Log("log", "Today", Icons.Filled.Today),
+    Routines("routines", "Plan", Icons.Filled.FitnessCenter),
     Progress("progress", "Progress", Icons.AutoMirrored.Filled.ShowChart),
     Settings("settings", "Settings", Icons.Filled.Settings),
 }
 
 @Composable
-fun HomeForgeApp() {
+fun HomeForgeApp(request: LaunchRequest?, onRequestHandled: () -> Unit) {
     val context = LocalContext.current
     val prefs = remember { context.getSharedPreferences("settings", Context.MODE_PRIVATE) }
     var showOnboarding by remember { mutableStateOf(!prefs.getBoolean("onboarded", false)) }
-    var startRoute by remember { mutableStateOf(Tab.Routines.route) }
+    var startRoute by remember { mutableStateOf(Tab.Log.route) }
 
     LaunchedEffect(Unit) { ReminderScheduler.schedule(context) }
 
@@ -82,15 +90,55 @@ fun HomeForgeApp() {
             },
         )
     } else {
-        MainScaffold(startRoute)
+        // Created here, outside the NavHost, so every screen shares the one running workout.
+        val logVm: LogViewModel = viewModel()
+        val userPrefs by logVm.userPrefs.collectAsStateWithLifecycle()
+        WorkoutDimmer(
+            active = logVm.workout != null,
+            // A hold is hands-free, so stay readable until it ends.
+            dimAfterSeconds = if (logVm.workSet != null) 0 else userPrefs.dimAfterSeconds,
+            wakeKey = Triple(logVm.restRemaining == 0, logVm.workSet, logVm.workPreparing),
+        ) {
+            MainScaffold(startRoute, logVm, request, onRequestHandled)
+        }
     }
 }
 
 @Composable
-private fun MainScaffold(startRoute: String) {
+private fun MainScaffold(startRoute: String, logVm: LogViewModel, request: LaunchRequest?, onRequestHandled: () -> Unit) {
     val navController = rememberNavController()
     val backStackEntry by navController.currentBackStackEntryAsState()
     val currentRoute = backStackEntry?.destination?.route
+    val openTab: (Tab) -> Unit = { tab ->
+        navController.navigate(tab.route) {
+            popUpTo(navController.graph.findStartDestination().id) { saveState = true }
+            launchSingleTop = true
+            restoreState = true
+        }
+    }
+    // Not openTab: restoring the tab's saved stack could reopen an exercise page on top of it.
+    val showWorkout: () -> Unit = {
+        if (!navController.popBackStack(Tab.Log.route, inclusive = false)) {
+            navController.navigate(Tab.Log.route) {
+                popUpTo(navController.graph.findStartDestination().id) { saveState = true }
+                launchSingleTop = true
+            }
+        }
+    }
+
+    // From the widget or a notification. Waits for the first screen, because the graph isn't set before that.
+    val ready = backStackEntry != null
+    LaunchedEffect(request, ready) {
+        if (request == null || !ready) return@LaunchedEffect
+        when (request) {
+            LaunchRequest.START_WORKOUT -> {
+                showWorkout()
+                logVm.startNext()
+            }
+            LaunchRequest.CHECK_IN -> navController.navigate(CHECK_IN_ROUTE) { launchSingleTop = true }
+        }
+        onRequestHandled()
+    }
 
     Scaffold(
         containerColor = MaterialTheme.colorScheme.background,
@@ -98,7 +146,6 @@ private fun MainScaffold(startRoute: String) {
             Surface(
                 modifier = Modifier.fillMaxWidth(),
                 color = MaterialTheme.colorScheme.surfaceVariant,
-                shadowElevation = 8.dp,
             ) {
                 NavigationBar(
                     containerColor = MaterialTheme.colorScheme.surfaceVariant,
@@ -109,13 +156,7 @@ private fun MainScaffold(startRoute: String) {
                             (tab == Tab.Progress && currentRoute == HISTORY_ROUTE)
                         NavigationBarItem(
                             selected = selected,
-                            onClick = {
-                                navController.navigate(tab.route) {
-                                    popUpTo(navController.graph.findStartDestination().id) { saveState = true }
-                                    launchSingleTop = true
-                                    restoreState = true
-                                }
-                            },
+                            onClick = { openTab(tab) },
                             icon = {
                                 Icon(
                                     tab.icon,
@@ -130,11 +171,11 @@ private fun MainScaffold(startRoute: String) {
                                 )
                             },
                             colors = NavigationBarItemDefaults.colors(
-                                selectedIconColor = MaterialTheme.colorScheme.primary,
-                                selectedTextColor = MaterialTheme.colorScheme.primary,
-                                indicatorColor = MaterialTheme.colorScheme.primary.copy(alpha = 0.15f),
-                                unselectedIconColor = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.8f),
-                                unselectedTextColor = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.8f),
+                                selectedIconColor = MaterialTheme.colorScheme.onPrimaryContainer,
+                                selectedTextColor = MaterialTheme.colorScheme.onSurface,
+                                indicatorColor = MaterialTheme.colorScheme.primaryContainer,
+                                unselectedIconColor = MaterialTheme.colorScheme.onSurfaceVariant,
+                                unselectedTextColor = MaterialTheme.colorScheme.onSurfaceVariant,
                             ),
                         )
                     }
@@ -142,43 +183,80 @@ private fun MainScaffold(startRoute: String) {
             }
         },
     ) { padding ->
-        NavHost(
-            navController = navController,
-            startDestination = startRoute,
-            modifier = Modifier.padding(padding),
-        ) {
-            composable(Tab.Routines.route) {
-                RoutinesScreen(
-                    onOpenExercise = { navController.navigate("$EXERCISE_ROUTE/${Uri.encode(it)}") },
-                    onOpenCalendar = { navController.navigate(CALENDAR_ROUTE) },
+        Column(Modifier.padding(padding)) {
+            val activeWorkout = logVm.workout
+            if (activeWorkout != null && currentRoute != Tab.Log.route) {
+                ActiveWorkoutBanner(
+                    workout = activeWorkout,
+                    restRemaining = logVm.restRemaining,
+                    onClick = showWorkout,
                 )
             }
-            composable(Tab.Log.route) {
-                LogScreen(onOpenExercise = { navController.navigate("$EXERCISE_ROUTE/${Uri.encode(it)}") })
-            }
-            composable(Tab.Progress.route) {
-                ProgressScreen(onOpenHistory = { navController.navigate(HISTORY_ROUTE) })
-            }
-            composable(Tab.Settings.route) {
-                SettingsScreen(onOpenCredits = { navController.navigate(CREDITS_ROUTE) })
-            }
-            composable(HISTORY_ROUTE) {
-                HistoryScreen(onBack = { navController.popBackStack() })
-            }
-            composable(
-                route = "$EXERCISE_ROUTE/{name}",
-                arguments = listOf(navArgument("name") { type = NavType.StringType }),
-            ) { entry ->
-                ExerciseDetailScreen(
-                    name = entry.arguments?.getString("name").orEmpty(),
-                    onBack = { navController.popBackStack() },
-                )
-            }
-            composable(CREDITS_ROUTE) {
-                CreditsScreen(onBack = { navController.popBackStack() })
-            }
-            composable(CALENDAR_ROUTE) {
-                CalendarScreen(onBack = { navController.popBackStack() })
+            NavHost(
+                navController = navController,
+                startDestination = startRoute,
+                modifier = Modifier.weight(1f),
+            ) {
+                composable(Tab.Routines.route) {
+                    RoutinesScreen(
+                        onOpenExercise = { navController.navigate("$EXERCISE_ROUTE/${Uri.encode(it)}") },
+                        onOpenCalendar = { navController.navigate(CALENDAR_ROUTE) },
+                        onEditWorkout = { navController.navigate("$EDITOR_ROUTE/${it ?: 0L}") },
+                        // Null while a workout is running: only one at a time.
+                        onStartWorkout = if (logVm.workout != null) {
+                            null
+                        } else {
+                            {
+                                showWorkout()
+                                logVm.startCustom(it)
+                            }
+                        },
+                    )
+                }
+                composable(Tab.Log.route) {
+                    LogScreen(
+                        onOpenExercise = { navController.navigate("$EXERCISE_ROUTE/${Uri.encode(it)}") },
+                        onOpenCalendar = { navController.navigate(CALENDAR_ROUTE) },
+                        onOpenCheckIn = { navController.navigate(CHECK_IN_ROUTE) },
+                        vm = logVm,
+                    )
+                }
+                composable(Tab.Progress.route) {
+                    ProgressScreen(
+                        onOpenHistory = { navController.navigate(HISTORY_ROUTE) },
+                        onOpenCheckIn = { navController.navigate(CHECK_IN_ROUTE) },
+                    )
+                }
+                composable(Tab.Settings.route) {
+                    SettingsScreen(onOpenCredits = { navController.navigate(CREDITS_ROUTE) })
+                }
+                composable(HISTORY_ROUTE) {
+                    HistoryScreen(onBack = { navController.popBackStack() })
+                }
+                composable(
+                    route = "$EXERCISE_ROUTE/{name}",
+                    arguments = listOf(navArgument("name") { type = NavType.StringType }),
+                ) { entry ->
+                    ExerciseDetailScreen(
+                        name = entry.arguments?.getString("name").orEmpty(),
+                        onBack = { navController.popBackStack() },
+                    )
+                }
+                composable(CHECK_IN_ROUTE) {
+                    CheckInScreen(onBack = { navController.popBackStack() })
+                }
+                composable(
+                    route = "$EDITOR_ROUTE/{${WorkoutEditorViewModel.ARG_ID}}",
+                    arguments = listOf(navArgument(WorkoutEditorViewModel.ARG_ID) { type = NavType.LongType }),
+                ) {
+                    WorkoutEditorScreen(onBack = { navController.popBackStack() })
+                }
+                composable(CREDITS_ROUTE) {
+                    CreditsScreen(onBack = { navController.popBackStack() })
+                }
+                composable(CALENDAR_ROUTE) {
+                    CalendarScreen(onBack = { navController.popBackStack() })
+                }
             }
         }
     }

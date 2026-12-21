@@ -11,6 +11,12 @@ fun formatDuration(totalSeconds: Long): String {
     return if (hours > 0) "%d:%02d:%02d".format(hours, minutes, rest) else "%d:%02d".format(minutes, rest)
 }
 
+/** Reads a number typed with either a dot or a comma as the decimal mark. */
+fun parseDecimal(text: String): Double? = text.trim().replace(',', '.').toDoubleOrNull()
+
+/** "1 set", "3 sets". */
+fun setsText(count: Int): String = if (count == 1) "1 set" else "$count sets"
+
 /** How long a finished workout took, in plain words, such as "45 min" or "1 h 05 min". */
 fun durationText(millis: Long): String {
     val minutes = (millis.coerceAtLeast(0) / 60_000.0).roundToInt()

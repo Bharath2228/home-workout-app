@@ -1,5 +1,6 @@
 package com.bharath.homeforge.data
 
+import com.bharath.homeforge.domain.CustomWorkout
 import com.bharath.homeforge.domain.Plate
 import org.json.JSONArray
 import org.json.JSONException
@@ -11,6 +12,8 @@ data class Backup(
     val sets: List<LoggedSet>,
     val measurements: List<Measurement>,
     val plates: List<Plate>,
+    /** Null in backups made before you could build your own workouts. */
+    val customWorkouts: List<CustomWorkout>? = null,
 )
 
 object BackupCodec {
@@ -28,6 +31,7 @@ object BackupCodec {
             backup.sessions.forEach {
                 put(
                     JSONObject()
+                        .putOpt("title", it.title)
                         .put("id", it.id)
                         .put("startedAt", it.startedAt)
                         .put("endedAt", it.endedAt)
@@ -56,6 +60,7 @@ object BackupCodec {
                 put(JSONObject().put("id", it.id).put("time", it.time).put("type", it.type).put("value", it.value))
             }
         })
+        backup.customWorkouts?.let { put("customWorkouts", CustomWorkoutCodec.encode(it)) }
     }.toString(2)
 
     /** Throws [IllegalArgumentException] if [text] isn't a valid HomeForge backup. */
@@ -73,6 +78,7 @@ object BackupCodec {
                     splitName = it.getString("splitName"),
                     dayIndex = it.getInt("dayIndex"),
                     warmUpDone = it.optBoolean("warmUpDone", false),
+                    title = if (it.has("title")) it.getString("title") else null,
                 )
             }
             val sessionIds = sessions.map { it.id }.toSet()
@@ -98,6 +104,7 @@ object BackupCodec {
                     Measurement(it.getLong("id"), it.getLong("time"), it.getString("type"), it.getDouble("value"))
                 },
                 plates = root.getJSONArray("plates").objects().map { Plate(it.getDouble("weightKg"), it.getInt("count")) },
+                customWorkouts = root.optJSONArray("customWorkouts")?.let(CustomWorkoutCodec::decode),
             )
         } catch (e: JSONException) {
             throw IllegalArgumentException("This file isn't a valid HomeForge backup.", e)

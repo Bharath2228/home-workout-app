@@ -45,10 +45,12 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewmodel.compose.viewModel
 import com.bharath.homeforge.data.LoggedSet
 import com.bharath.homeforge.data.WorkoutSession
+import com.bharath.homeforge.domain.ExerciseLibrary
 import com.bharath.homeforge.domain.Split
 import com.bharath.homeforge.ui.HistoryViewModel
 import com.bharath.homeforge.ui.durationText
 import com.bharath.homeforge.ui.formatKg
+import com.bharath.homeforge.ui.setsText
 import com.bharath.homeforge.ui.theme.BackHeader
 import com.bharath.homeforge.ui.theme.EmptyState
 import com.bharath.homeforge.ui.theme.Plate
@@ -66,13 +68,13 @@ fun HistoryScreen(onBack: () -> Unit, vm: HistoryViewModel = viewModel()) {
     var pendingDelete by remember { mutableStateOf<WorkoutSession?>(null) }
 
     Column(Modifier.fillMaxSize()) {
-        BackHeader("Workout History", onBack, modifier = Modifier.padding(top = 8.dp))
+        BackHeader("History", onBack, modifier = Modifier.padding(top = 8.dp))
 
         if (sessions.isEmpty()) {
             EmptyState(
                 icon = Icons.Filled.History,
-                title = "No workout history",
-                message = "Your finished workout sessions will be safely preserved here.",
+                title = "No workouts yet",
+                message = "Finished workouts show up here.",
             )
         } else {
             LazyColumn(
@@ -100,14 +102,14 @@ fun HistoryScreen(onBack: () -> Unit, vm: HistoryViewModel = viewModel()) {
             onDismissRequest = { pendingDelete = null },
             title = {
                 Text(
-                    "Delete Workout?",
+                    "Delete this workout?",
                     style = MaterialTheme.typography.titleLarge,
                     fontWeight = FontWeight.Bold,
                 )
             },
             text = {
                 Text(
-                    "This permanently removes this workout session and all logged sets. If synced, it will also be deleted from Health Connect.",
+                    "The workout and its sets are deleted for good, from Health Connect too if it was synced.",
                     style = MaterialTheme.typography.bodyMedium,
                 )
             },
@@ -138,10 +140,10 @@ private fun SessionCard(
     onDeleteSet: (LoggedSet) -> Unit,
 ) {
     val date = remember(session.startedAt) {
-        SimpleDateFormat("EEE, d MMM yyyy • HH:mm", Locale.getDefault()).format(Date(session.startedAt))
+        SimpleDateFormat("EEE d MMM yyyy, HH:mm", Locale.getDefault()).format(Date(session.startedAt))
     }
     val split = runCatching { Split.valueOf(session.splitName) }.getOrNull()
-    val title = listOfNotNull(split?.label, split?.dayNames?.getOrNull(session.dayIndex)).joinToString(" - ")
+    val title = session.title ?: listOfNotNull(split?.label, split?.dayNames?.getOrNull(session.dayIndex)).joinToString(", ")
 
     Plate(
         Modifier.fillMaxWidth(),
@@ -167,7 +169,7 @@ private fun SessionCard(
                         verticalAlignment = Alignment.CenterVertically,
                     ) {
                         TagPill(
-                            text = "${sets.size} sets",
+                            text = setsText(sets.size),
                             color = MaterialTheme.colorScheme.primary,
                         )
                         TagPill(
@@ -177,7 +179,7 @@ private fun SessionCard(
                         )
                         if (session.warmUpDone) {
                             TagPill(
-                                text = "Warmed Up",
+                                text = "Warmed up",
                                 color = MaterialTheme.colorScheme.tertiary,
                             )
                         }
@@ -227,7 +229,7 @@ private fun SetEditRow(
     ) {
         Column(Modifier.padding(10.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
             Text(
-                text = "${set.exerciseName} • Set ${set.setNumber}",
+                text = "${set.exerciseName}, set ${set.setNumber}",
                 style = MaterialTheme.typography.titleSmall,
                 fontWeight = FontWeight.SemiBold,
             )
@@ -248,7 +250,7 @@ private fun SetEditRow(
                 OutlinedTextField(
                     value = reps,
                     onValueChange = { reps = it },
-                    label = { Text("reps") },
+                    label = { Text(ExerciseLibrary.unitFor(set.exerciseName)) },
                     singleLine = true,
                     keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
                     modifier = Modifier.weight(1f),

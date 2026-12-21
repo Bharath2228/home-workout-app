@@ -89,7 +89,7 @@ object RestTimerNotifier {
 
         val notification = NotificationCompat.Builder(context, REST_ALERT_CHANNEL_ID)
             .setSmallIcon(R.drawable.ic_notification)
-            .setContentTitle("Rest Complete! 🔥")
+            .setContentTitle("Rest over")
             .setContentText(if (nextExercise != null) "Ready for $nextExercise" else "Time for your next set!")
             .setContentIntent(openIntent)
             .setAutoCancel(true)

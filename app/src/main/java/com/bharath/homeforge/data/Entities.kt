@@ -13,6 +13,8 @@ data class WorkoutSession(
     val splitName: String,
     val dayIndex: Int,
     val warmUpDone: Boolean = false,
+    /** The name of a workout the user made. Null for days of a built-in plan. */
+    val title: String? = null,
 )
 
 @Entity(tableName = "measurements")

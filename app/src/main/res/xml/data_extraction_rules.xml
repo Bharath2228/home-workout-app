@@ -1,0 +1,7 @@
+<?xml version="1.0" encoding="utf-8"?>
+<data-extraction-rules>
+    <!-- Progress photos stay on this phone: not in the cloud backup, but they may move to a new phone. -->
+    <cloud-backup>
+        <exclude domain="file" path="progress_photos/" />
+    </cloud-backup>
+</data-extraction-rules>

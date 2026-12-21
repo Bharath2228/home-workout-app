@@ -13,6 +13,7 @@ enum class Movement(val label: String) {
     SHOULDER_ISOLATION("Shoulder isolation"),
     CORE("Core"),
     CALF("Calves"),
+    CONDITIONING("Cardio"),
 }
 
 /**
@@ -33,6 +34,9 @@ data class Exercise(
 )
 
 object ExerciseLibrary {
+
+    /** What a logged count means for this exercise: "sec" for holds, "reps" for everything else. */
+    fun unitFor(name: String): String = if (all.find { it.name == name }?.timed == true) "sec" else "reps"
 
     private const val MIN_POOL = 2
 
@@ -163,9 +167,31 @@ object ExerciseLibrary {
         Exercise("Single-leg calf raise", Movement.CALF, null, level = I),
         Exercise("Seated calf raise", Movement.CALF, null, level = I, prop = "a sturdy chair"),
         Exercise("Pogo hop", Movement.CALF, null, timed = true, level = A),
+
+        // Conditioning: the cardio finisher. The beginner moves are all low impact, with no jumping.
+        Exercise("Step jack", Movement.CONDITIONING, null, timed = true, level = B),
+        Exercise("Shadow boxing", Movement.CONDITIONING, null, timed = true, level = B),
+        Exercise("Marching knee drive", Movement.CONDITIONING, null, timed = true, level = B),
+        Exercise("Jumping jack", Movement.CONDITIONING, null, timed = true, level = I),
+        Exercise("Skater hop", Movement.CONDITIONING, null, timed = true, level = I),
+        Exercise("Squat thrust", Movement.CONDITIONING, null, timed = true, level = I),
+        Exercise("Burpee", Movement.CONDITIONING, null, timed = true, level = A),
+        Exercise("High knees", Movement.CONDITIONING, null, timed = true, level = A),
     )
 
     fun forMovement(movement: Movement): List<Exercise> = all.filter { it.movement == movement }
+
+    /**
+     * The exercises a plan with [slots] places for [movement] should choose from by default. With plates to use,
+     * that is the loaded ones: they can keep getting heavier. Core stays mixed, and past beginner level
+     * pull-ups beat the only loaded lat exercise. Swapping still reaches everything in [poolFor].
+     */
+    fun defaultsFor(movement: Movement, level: Level, equipmentFree: Boolean, slots: Int): List<Exercise> {
+        val pool = poolFor(movement, level, equipmentFree)
+        val mixed = movement == Movement.CORE || (movement == Movement.VERTICAL_PULL && level != Level.BEGINNER)
+        val loaded = pool.filter { it.rig != null }
+        return if (mixed || loaded.size < slots) pool else loaded
+    }
 
     /**
      * Exercises for [movement] that suit [level], best match first: your own level, then easier ones.

@@ -9,11 +9,10 @@ import android.net.Uri
 import android.os.Build
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
-import androidx.compose.foundation.background
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
-import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -23,7 +22,6 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.rememberScrollState
-import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material.icons.Icons
@@ -31,25 +29,24 @@ import androidx.compose.material.icons.filled.Add
 import androidx.compose.material.icons.filled.Autorenew
 import androidx.compose.material.icons.filled.CloudDownload
 import androidx.compose.material.icons.filled.CloudUpload
+import androidx.compose.material.icons.filled.Contrast
 import androidx.compose.material.icons.filled.Delete
 import androidx.compose.material.icons.filled.FitnessCenter
 import androidx.compose.material.icons.filled.Flag
-import androidx.compose.material.icons.filled.Info
 import androidx.compose.material.icons.filled.MonitorHeart
 import androidx.compose.material.icons.filled.MonitorWeight
 import androidx.compose.material.icons.filled.Notifications
 import androidx.compose.material.icons.filled.PhotoLibrary
 import androidx.compose.material.icons.filled.Remove
 import androidx.compose.material.icons.filled.Tune
+import androidx.compose.material.icons.filled.Widgets
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
-import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.FilterChip
 import androidx.compose.material3.FilterChipDefaults
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
-import androidx.compose.material3.IconButtonDefaults
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.OutlinedTextField
@@ -66,7 +63,6 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontWeight
@@ -79,7 +75,9 @@ import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.compose.LifecycleEventEffect
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewmodel.compose.viewModel
+import androidx.room.Delete
 import com.bharath.homeforge.data.HealthConnectManager
+import com.bharath.homeforge.data.ThemeMode
 import com.bharath.homeforge.domain.Goal
 import com.bharath.homeforge.domain.Level
 import com.bharath.homeforge.domain.LevelProgress
@@ -90,8 +88,13 @@ import com.bharath.homeforge.ui.SettingsViewModel
 import com.bharath.homeforge.ui.formatKg
 import com.bharath.homeforge.ui.theme.Plate
 import com.bharath.homeforge.ui.theme.ScreenHeader
+import com.bharath.homeforge.ui.theme.Segmented
 import com.bharath.homeforge.ui.theme.TagPill
+import com.bharath.homeforge.widget.NextWorkoutWidget
 import java.time.LocalDate
+import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.flow.map
+import kotlinx.coroutines.launch
 
 @Composable
 fun SettingsScreen(onOpenCredits: () -> Unit, vm: SettingsViewModel = viewModel()) {
@@ -101,8 +104,14 @@ fun SettingsScreen(onOpenCredits: () -> Unit, vm: SettingsViewModel = viewModel(
     val levelStatus by vm.levelStatus.collectAsStateWithLifecycle()
     val context = LocalContext.current
 
+    var canNotify by remember { mutableStateOf(!needsNotificationPermission(context)) }
     val notificationLauncher = rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) { granted ->
+        canNotify = granted
         if (granted) vm.setRemindersEnabled(true) else vm.onNotificationPermissionDenied()
+    }
+    val checkInLauncher = rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) { granted ->
+        canNotify = granted
+        if (granted) vm.setWeeklyCheckIn(true) else vm.onNotificationPermissionDenied()
     }
     var pendingImport by remember { mutableStateOf<Uri?>(null) }
     val exportLauncher = rememberLauncherForActivityResult(ActivityResultContracts.CreateDocument("application/json")) { uri ->
@@ -141,18 +150,37 @@ fun SettingsScreen(onOpenCredits: () -> Unit, vm: SettingsViewModel = viewModel(
         item {
             ScreenHeader(
                 title = "Settings",
-                subtitle = "Manage equipment, routines, and app preferences",
                 modifier = Modifier.padding(bottom = 4.dp),
             )
+        }
+
+        item {
+            Plate(Modifier.fillMaxWidth()) {
+                Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
+                    SectionTitle(Icons.Filled.Contrast, "Display")
+                    Segmented(ThemeMode.entries.map { it to it.label }, userPrefs.themeMode, vm::setThemeMode)
+                    Text("Dim the screen in a workout after", style = MaterialTheme.typography.bodyMedium)
+                    Segmented(
+                        listOf(15 to "15 s", 30 to "30 s", 60 to "1 min", 0 to "Never"),
+                        userPrefs.dimAfterSeconds,
+                        vm::setDimAfter,
+                    )
+                    Text(
+                        "Saves battery while you lift. Touch the screen to brighten it; it also brightens when a rest ends.",
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    )
+                }
+            }
         }
 
         // Equipment & Plates
         item {
             Plate(Modifier.fillMaxWidth(), cornerRadius = 16.dp) {
                 Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
-                    SectionTitle(Icons.Filled.FitnessCenter, "Plates & Equipment")
+                    SectionTitle(Icons.Filled.FitnessCenter, "Your plates")
                     Text(
-                        text = "Specify the total count for each plate size you own. Plates are distributed symmetrically across both sides of barbells and dumbbells.",
+                        text = "Enter how many of each plate you own in total.",
                         style = MaterialTheme.typography.bodySmall,
                         color = MaterialTheme.colorScheme.onSurfaceVariant,
                     )
@@ -248,7 +276,7 @@ fun SettingsScreen(onOpenCredits: () -> Unit, vm: SettingsViewModel = viewModel(
         item {
             Plate(Modifier.fillMaxWidth(), cornerRadius = 16.dp) {
                 Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
-                    SectionTitle(Icons.Filled.Tune, "Achievable Equipment Loads")
+                    SectionTitle(Icons.Filled.Tune, "Weights you can build")
                     Rig.entries.forEach { rig ->
                         val weights = remember(equipment, rig) { LoadCalculator.achievableWeights(equipment, rig) }
                         Surface(
@@ -259,7 +287,7 @@ fun SettingsScreen(onOpenCredits: () -> Unit, vm: SettingsViewModel = viewModel(
                             Column(Modifier.padding(10.dp), verticalArrangement = Arrangement.spacedBy(2.dp)) {
                                 Text(rig.label, style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.Bold)
                                 Text(
-                                    "${weights.size} possible increments, from ${formatKg(weights.first())} kg to ${formatKg(weights.last())} kg",
+                                    "${weights.size} weights, from ${formatKg(weights.first())} kg to ${formatKg(weights.last())} kg",
                                     style = MaterialTheme.typography.bodySmall,
                                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                                 )
@@ -274,11 +302,11 @@ fun SettingsScreen(onOpenCredits: () -> Unit, vm: SettingsViewModel = viewModel(
         item {
             Plate(Modifier.fillMaxWidth(), cornerRadius = 16.dp) {
                 Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
-                    SectionTitle(Icons.Filled.FitnessCenter, "Level & Progression")
+                    SectionTitle(Icons.Filled.FitnessCenter, "Level")
                     Text(levelText(levelStatus), style = MaterialTheme.typography.bodyMedium, fontWeight = FontWeight.SemiBold)
                     Text(levelStatus.level.description, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
 
-                    Text("Selected Level", style = MaterialTheme.typography.labelLarge)
+                    Text("Your level", style = MaterialTheme.typography.labelLarge)
                     Row(
                         Modifier.horizontalScroll(rememberScrollState()),
                         horizontalArrangement = Arrangement.spacedBy(8.dp),
@@ -302,7 +330,7 @@ fun SettingsScreen(onOpenCredits: () -> Unit, vm: SettingsViewModel = viewModel(
 
                     Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
                         Column(Modifier.weight(1f).padding(end = 8.dp)) {
-                            Text("Automatic Level-ups", style = MaterialTheme.typography.bodyMedium, fontWeight = FontWeight.SemiBold)
+                            Text("Move up automatically", style = MaterialTheme.typography.bodyMedium, fontWeight = FontWeight.SemiBold)
                             Text(
                                 "${LevelProgress.INTERMEDIATE_AT} workouts to Intermediate, ${LevelProgress.ADVANCED_AT} to Advanced",
                                 style = MaterialTheme.typography.bodySmall,
@@ -312,19 +340,19 @@ fun SettingsScreen(onOpenCredits: () -> Unit, vm: SettingsViewModel = viewModel(
                         Switch(
                             checked = userPrefs.autoLevel,
                             onCheckedChange = vm::setAutoLevel,
-                            colors = SwitchDefaults.colors(checkedThumbColor = Color.White, checkedTrackColor = MaterialTheme.colorScheme.primary),
+                            colors = SwitchDefaults.colors(checkedThumbColor = MaterialTheme.colorScheme.onPrimary, checkedTrackColor = MaterialTheme.colorScheme.primary),
                         )
                     }
 
                     Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
                         Column(Modifier.weight(1f).padding(end = 8.dp)) {
-                            Text("No-Equipment Mode", style = MaterialTheme.typography.bodyMedium, fontWeight = FontWeight.SemiBold)
-                            Text("Build all workouts with bodyweight variations only", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                            Text("No equipment", style = MaterialTheme.typography.bodyMedium, fontWeight = FontWeight.SemiBold)
+                            Text("Use bodyweight exercises only", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
                         }
                         Switch(
                             checked = userPrefs.noEquipment,
                             onCheckedChange = vm::setNoEquipment,
-                            colors = SwitchDefaults.colors(checkedThumbColor = Color.White, checkedTrackColor = MaterialTheme.colorScheme.primary),
+                            colors = SwitchDefaults.colors(checkedThumbColor = MaterialTheme.colorScheme.onPrimary, checkedTrackColor = MaterialTheme.colorScheme.primary),
                         )
                     }
                 }
@@ -335,7 +363,7 @@ fun SettingsScreen(onOpenCredits: () -> Unit, vm: SettingsViewModel = viewModel(
         item {
             Plate(Modifier.fillMaxWidth(), cornerRadius = 16.dp) {
                 Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
-                    SectionTitle(Icons.Filled.Flag, "Training Goal")
+                    SectionTitle(Icons.Filled.Flag, "Goal")
                     Row(
                         Modifier.horizontalScroll(rememberScrollState()),
                         horizontalArrangement = Arrangement.spacedBy(8.dp),
@@ -360,13 +388,24 @@ fun SettingsScreen(onOpenCredits: () -> Unit, vm: SettingsViewModel = viewModel(
 
                     Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
                         Column(Modifier.weight(1f)) {
-                            Text("Rest Timer", style = MaterialTheme.typography.bodyMedium, fontWeight = FontWeight.SemiBold)
-                            Text("Automatic rest countdown after checking a set", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                            Text("Rest timer", style = MaterialTheme.typography.bodyMedium, fontWeight = FontWeight.SemiBold)
+                            Text("Starts when you tick a set", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
                         }
                         Switch(
                             checked = userPrefs.restTimerEnabled,
                             onCheckedChange = vm::setRestTimerEnabled,
-                            colors = SwitchDefaults.colors(checkedThumbColor = Color.White, checkedTrackColor = MaterialTheme.colorScheme.primary),
+                            colors = SwitchDefaults.colors(checkedThumbColor = MaterialTheme.colorScheme.onPrimary, checkedTrackColor = MaterialTheme.colorScheme.primary),
+                        )
+                    }
+                    Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+                        Column(Modifier.weight(1f)) {
+                            Text("Voice cues", style = MaterialTheme.typography.bodyMedium, fontWeight = FontWeight.SemiBold)
+                            Text("Speaks countdowns and what comes next", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                        }
+                        Switch(
+                            checked = userPrefs.voiceCues,
+                            onCheckedChange = vm::setVoiceCues,
+                            colors = SwitchDefaults.colors(checkedThumbColor = MaterialTheme.colorScheme.onPrimary, checkedTrackColor = MaterialTheme.colorScheme.primary),
                         )
                     }
                 }
@@ -377,26 +416,42 @@ fun SettingsScreen(onOpenCredits: () -> Unit, vm: SettingsViewModel = viewModel(
         item {
             Plate(Modifier.fillMaxWidth(), cornerRadius = 16.dp) {
                 Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
-                    SectionTitle(Icons.Filled.Autorenew, "Exercise Variation Cycle")
+                    SectionTitle(Icons.Filled.Autorenew, "Variety")
                     Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
                         Column(Modifier.weight(1f).padding(end = 8.dp)) {
-                            Text("4-Week Rotation", style = MaterialTheme.typography.bodyMedium, fontWeight = FontWeight.SemiBold)
-                            Text("Rotates exercise variations every ${Rotation.WEEKS_PER_BLOCK} weeks for balanced development", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                            Text("Change exercises every ${Rotation.WEEKS_PER_BLOCK} weeks", style = MaterialTheme.typography.bodyMedium, fontWeight = FontWeight.SemiBold)
+                            Text("Keeps training fresh and works each muscle in new ways", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
                         }
                         Switch(
                             checked = rotation.enabled,
                             onCheckedChange = vm::setRotationEnabled,
-                            colors = SwitchDefaults.colors(checkedThumbColor = Color.White, checkedTrackColor = MaterialTheme.colorScheme.primary),
+                            colors = SwitchDefaults.colors(checkedThumbColor = MaterialTheme.colorScheme.onPrimary, checkedTrackColor = MaterialTheme.colorScheme.primary),
                         )
                     }
                     if (rotation.enabled) {
                         TagPill(
-                            text = "Active: Block ${rotation.block() + 1}, Week ${rotation.week()} of ${Rotation.WEEKS_PER_BLOCK}",
+                            text = "Block ${rotation.block() + 1}, week ${rotation.week()} of ${Rotation.WEEKS_PER_BLOCK}",
                             color = MaterialTheme.colorScheme.secondary,
                         )
                         OutlinedButton(onClick = vm::restartRotation, shape = RoundedCornerShape(10.dp)) {
-                            Text("Restart Cycle from Today")
+                            Text("Restart from today")
                         }
+                    }
+                }
+            }
+        }
+
+        if (NextWorkoutWidget.canPin(context)) {
+            item {
+                Plate(Modifier.fillMaxWidth(), cornerRadius = 16.dp) {
+                    Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                        SectionTitle(Icons.Filled.Widgets, "Home screen widget")
+                        Text(
+                            "Shows your next workout and streak, with a button that starts it.",
+                            style = MaterialTheme.typography.bodySmall,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        )
+                        OutlinedButton(onClick = { NextWorkoutWidget.pin(context) }, shape = RoundedCornerShape(10.dp)) { Text("Add widget") }
                     }
                 }
             }
@@ -406,11 +461,11 @@ fun SettingsScreen(onOpenCredits: () -> Unit, vm: SettingsViewModel = viewModel(
         item {
             Plate(Modifier.fillMaxWidth(), cornerRadius = 16.dp) {
                 Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
-                    SectionTitle(Icons.Filled.Notifications, "Training Reminders")
+                    SectionTitle(Icons.Filled.Notifications, "Reminders")
                     Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
                         Column(Modifier.weight(1f)) {
-                            Text("Daily Workout Alerts", style = MaterialTheme.typography.bodyMedium, fontWeight = FontWeight.SemiBold)
-                            Text("Prompt on planned training days", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                            Text("Remind me to train", style = MaterialTheme.typography.bodyMedium, fontWeight = FontWeight.SemiBold)
+                            Text("On your training days, unless you already trained", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
                         }
                         Switch(
                             checked = userPrefs.remindersEnabled,
@@ -421,7 +476,7 @@ fun SettingsScreen(onOpenCredits: () -> Unit, vm: SettingsViewModel = viewModel(
                                     vm.setRemindersEnabled(enable)
                                 }
                             },
-                            colors = SwitchDefaults.colors(checkedThumbColor = Color.White, checkedTrackColor = MaterialTheme.colorScheme.primary),
+                            colors = SwitchDefaults.colors(checkedThumbColor = MaterialTheme.colorScheme.onPrimary, checkedTrackColor = MaterialTheme.colorScheme.primary),
                         )
                     }
                     if (userPrefs.remindersEnabled) {
@@ -438,8 +493,25 @@ fun SettingsScreen(onOpenCredits: () -> Unit, vm: SettingsViewModel = viewModel(
                             shape = RoundedCornerShape(10.dp),
                         ) {
                             Icon(Icons.Filled.Notifications, contentDescription = null, modifier = Modifier.size(16.dp).padding(end = 4.dp))
-                            Text("Reminder Time: %02d:%02d".format(userPrefs.reminderHour, userPrefs.reminderMinute))
+                            Text("Time: %02d:%02d".format(userPrefs.reminderHour, userPrefs.reminderMinute))
                         }
+                    }
+                    Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+                        Column(Modifier.weight(1f)) {
+                            Text("Weekly check-in", style = MaterialTheme.typography.bodyMedium, fontWeight = FontWeight.SemiBold)
+                            Text("Sunday at 19:00: how your week went", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                        }
+                        Switch(
+                            checked = userPrefs.weeklyCheckIn && canNotify,
+                            onCheckedChange = { enable ->
+                                if (enable && !canNotify) {
+                                    checkInLauncher.launch(Manifest.permission.POST_NOTIFICATIONS)
+                                } else {
+                                    vm.setWeeklyCheckIn(enable)
+                                }
+                            },
+                            colors = SwitchDefaults.colors(checkedThumbColor = MaterialTheme.colorScheme.onPrimary, checkedTrackColor = MaterialTheme.colorScheme.primary),
+                        )
                     }
                     if (vm.reminderMessage != null) {
                         Text(vm.reminderMessage.orEmpty(), color = MaterialTheme.colorScheme.error, style = MaterialTheme.typography.bodySmall)
@@ -452,7 +524,7 @@ fun SettingsScreen(onOpenCredits: () -> Unit, vm: SettingsViewModel = viewModel(
         item {
             Plate(Modifier.fillMaxWidth(), cornerRadius = 16.dp) {
                 Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
-                    SectionTitle(Icons.Filled.MonitorWeight, "Body Weight")
+                    SectionTitle(Icons.Filled.MonitorWeight, "Body weight")
                     Text(
                         "Used to calculate estimated calorie burn for workouts.",
                         style = MaterialTheme.typography.bodySmall,
@@ -485,7 +557,7 @@ fun SettingsScreen(onOpenCredits: () -> Unit, vm: SettingsViewModel = viewModel(
         item {
             Plate(Modifier.fillMaxWidth(), cornerRadius = 16.dp) {
                 Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
-                    SectionTitle(Icons.Filled.MonitorHeart, "Health Connect Sync")
+                    SectionTitle(Icons.Filled.MonitorHeart, "Health Connect")
                     when {
                         vm.sdkStatus == HealthConnectClient.SDK_UNAVAILABLE ->
                             Text("Health Connect is not supported on this device.", style = MaterialTheme.typography.bodySmall)
@@ -510,7 +582,7 @@ fun SettingsScreen(onOpenCredits: () -> Unit, vm: SettingsViewModel = viewModel(
                                 Switch(
                                     checked = vm.syncEnabled,
                                     onCheckedChange = vm::updateSyncEnabled,
-                                    colors = SwitchDefaults.colors(checkedThumbColor = Color.White, checkedTrackColor = MaterialTheme.colorScheme.primary),
+                                    colors = SwitchDefaults.colors(checkedThumbColor = MaterialTheme.colorScheme.onPrimary, checkedTrackColor = MaterialTheme.colorScheme.primary),
                                 )
                             }
                             OutlinedButton(onClick = vm::syncPast, shape = RoundedCornerShape(10.dp)) {
@@ -527,9 +599,9 @@ fun SettingsScreen(onOpenCredits: () -> Unit, vm: SettingsViewModel = viewModel(
         item {
             Plate(Modifier.fillMaxWidth(), cornerRadius = 16.dp) {
                 Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
-                    SectionTitle(Icons.Filled.CloudUpload, "Data Backup & Portability")
+                    SectionTitle(Icons.Filled.CloudUpload, "Backup")
                     Text(
-                        "All workout history and equipment configurations are stored securely on this phone. Export a JSON backup to keep your data safe.",
+                        "Your data is only on this phone. Export a file now and then to keep a copy. Progress photos aren't included.",
                         style = MaterialTheme.typography.bodySmall,
                         color = MaterialTheme.colorScheme.onSurfaceVariant,
                     )
@@ -539,14 +611,14 @@ fun SettingsScreen(onOpenCredits: () -> Unit, vm: SettingsViewModel = viewModel(
                             shape = RoundedCornerShape(10.dp),
                         ) {
                             Icon(Icons.Filled.CloudUpload, contentDescription = null, modifier = Modifier.size(18.dp).padding(end = 4.dp))
-                            Text("Export Backup")
+                            Text("Export")
                         }
                         OutlinedButton(
                             onClick = { importLauncher.launch(arrayOf("*/*")) },
                             shape = RoundedCornerShape(10.dp),
                         ) {
                             Icon(Icons.Filled.CloudDownload, contentDescription = null, modifier = Modifier.size(18.dp).padding(end = 4.dp))
-                            Text("Import Backup")
+                            Text("Import")
                         }
                     }
                     if (vm.backupMessage != null) {
@@ -560,14 +632,14 @@ fun SettingsScreen(onOpenCredits: () -> Unit, vm: SettingsViewModel = viewModel(
         item {
             Plate(Modifier.fillMaxWidth(), cornerRadius = 16.dp) {
                 Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
-                    SectionTitle(Icons.Filled.PhotoLibrary, "About & Media Credits")
+                    SectionTitle(Icons.Filled.PhotoLibrary, "About")
                     Text(
                         "Exercise demonstration photos are sourced from the wger.de database under Creative Commons licenses.",
                         style = MaterialTheme.typography.bodySmall,
                         color = MaterialTheme.colorScheme.onSurfaceVariant,
                     )
                     OutlinedButton(onClick = onOpenCredits, shape = RoundedCornerShape(10.dp)) {
-                        Text("View Picture Credits")
+                        Text("Picture credits")
                     }
                 }
             }
@@ -577,28 +649,9 @@ fun SettingsScreen(onOpenCredits: () -> Unit, vm: SettingsViewModel = viewModel(
 
 @Composable
 private fun SectionTitle(icon: ImageVector, text: String) {
-    Row(
-        verticalAlignment = Alignment.CenterVertically,
-        horizontalArrangement = Arrangement.spacedBy(8.dp),
-    ) {
-        Box(
-            modifier = Modifier
-                .size(32.dp)
-                .background(MaterialTheme.colorScheme.primary.copy(alpha = 0.12f), CircleShape),
-            contentAlignment = Alignment.Center,
-        ) {
-            Icon(
-                icon,
-                contentDescription = null,
-                tint = MaterialTheme.colorScheme.primary,
-                modifier = Modifier.size(18.dp),
-            )
-        }
-        Text(
-            text = text,
-            style = MaterialTheme.typography.titleMedium,
-            fontWeight = FontWeight.Bold,
-        )
+    Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+        Icon(icon, contentDescription = null, tint = MaterialTheme.colorScheme.primary, modifier = Modifier.size(20.dp))
+        Text(text, style = MaterialTheme.typography.titleMedium)
     }
 }
 

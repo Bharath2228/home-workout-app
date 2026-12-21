@@ -30,6 +30,15 @@ enum class Split(
         "An optional add-on for a rest day, on top of any plan.",
         "15 to 20 minutes, any time.",
     ),
+
+    /** A workout the user put together. Its name is stored with the session, see [CustomWorkout]. */
+    CUSTOM(
+        "Your own",
+        listOf("Your workout"),
+        "A workout you put together yourself.",
+        "Anyone who knows what they want to train.",
+        "Any time.",
+    ),
     ;
 
     companion object {
@@ -152,8 +161,18 @@ object RoutineGenerator {
                 Slot(Movement.CORE, 3, 12..15, pick = 8),
             )
         }
+        Split.CUSTOM -> emptyList()
         Split.CORE_DAY -> List(6) { Slot(Movement.CORE, 3, 12..15, pick = it) }
     }
+
+    /** Two short cardio blocks added to the end of every plan day when the goal is weight loss. */
+    private val finisher = listOf(
+        Slot(Movement.CONDITIONING, 3, 30..40),
+        Slot(Movement.CONDITIONING, 3, 30..40, pick = 1),
+    )
+
+    /** A rough length: 45 seconds a set plus its rest, and five minutes to warm up. */
+    fun estimatedMinutes(routine: Routine): Int = WorkoutShaper.estimatedMinutes(routine, circuit = false)
 
     /** [pickOffsets] maps slot index to extra rotation used when the user swaps an exercise. */
     fun generate(
@@ -166,9 +185,13 @@ object RoutineGenerator {
         level: Level = Level.INTERMEDIATE,
         noEquipment: Boolean = false,
     ): Routine {
-        val items = slots(split, dayIndex).mapIndexed { index, slot ->
+        val extra = if (goal == Goal.WEIGHT_LOSS && split in Split.programs) finisher else emptyList()
+        val slots = slots(split, dayIndex) + extra
+        val items = slots.mapIndexed { index, slot ->
             val candidates = ExerciseLibrary.poolFor(slot.movement, level, noEquipment)
-            val exercise = candidates[(slot.pick + rotation + (pickOffsets[index] ?: 0)) % candidates.size]
+            val defaults = ExerciseLibrary.defaultsFor(slot.movement, level, noEquipment, slots.count { it.movement == slot.movement })
+            val default = defaults[(slot.pick + rotation) % defaults.size]
+            val exercise = candidates[(candidates.indexOf(default) + (pickOffsets[index] ?: 0)) % candidates.size]
             // Core slots hold either seconds or reps depending on which exercise lands in them.
             val designed = when {
                 exercise.timed && slot.reps.first < 20 -> 30..45

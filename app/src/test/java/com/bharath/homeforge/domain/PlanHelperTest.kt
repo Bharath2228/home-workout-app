@@ -22,7 +22,7 @@ class PlanHelperTest {
 
     @Test
     fun everyProgramDayHasAFocusLine() {
-        Split.entries.forEach { split ->
+        (Split.entries - Split.CUSTOM).forEach { split ->
             split.dayNames.indices.forEach { day ->
                 val text = PlanHelper.focusText(split, day)
                 assertTrue("$split $day", text.startsWith("Trains: ") && text.length > "Trains: ".length)

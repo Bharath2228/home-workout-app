@@ -1,21 +1,17 @@
 package com.bharath.homeforge.ui.screens
 
 import androidx.compose.foundation.Canvas
-import androidx.compose.foundation.background
-import androidx.compose.foundation.border
-import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
-import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
-import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.LazyListScope
 import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.shape.CircleShape
@@ -23,24 +19,17 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ShowChart
-import androidx.compose.material.icons.filled.CalendarMonth
 import androidx.compose.material.icons.filled.Delete
-import androidx.compose.material.icons.filled.FitnessCenter
-import androidx.compose.material.icons.filled.History
-import androidx.compose.material.icons.filled.LocalFireDepartment
 import androidx.compose.material.icons.filled.Straighten
 import androidx.compose.material3.Button
-import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.FilterChip
 import androidx.compose.material3.FilterChipDefaults
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.IconButtonDefaults
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.OutlinedTextFieldDefaults
-import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
@@ -51,10 +40,8 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.draw.clip
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Brush
-import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.Path
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.text.font.FontWeight
@@ -62,10 +49,12 @@ import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewmodel.compose.viewModel
+import com.bharath.homeforge.data.LoggedSet
 import com.bharath.homeforge.data.Measurement
 import com.bharath.homeforge.data.SessionPoint
 import com.bharath.homeforge.data.buildHistory
 import com.bharath.homeforge.domain.Effort
+import com.bharath.homeforge.domain.ExerciseLibrary
 import com.bharath.homeforge.domain.MeasurementType
 import com.bharath.homeforge.domain.PersonalRecords
 import com.bharath.homeforge.domain.Split
@@ -73,13 +62,11 @@ import com.bharath.homeforge.domain.Streaks
 import com.bharath.homeforge.ui.ProgressViewModel
 import com.bharath.homeforge.ui.formatKg
 import com.bharath.homeforge.ui.theme.EmptyState
-import com.bharath.homeforge.ui.theme.ForgePalette
 import com.bharath.homeforge.ui.theme.Plate
-import com.bharath.homeforge.ui.theme.PlateAccent
 import com.bharath.homeforge.ui.theme.ReadoutTextStyle
-import com.bharath.homeforge.ui.theme.ReadoutTextStyleSmall
 import com.bharath.homeforge.ui.theme.ScreenHeader
-import com.bharath.homeforge.ui.theme.StatTile
+import com.bharath.homeforge.ui.theme.Segmented
+import com.bharath.homeforge.ui.theme.StatStrip
 import com.bharath.homeforge.ui.theme.TagPill
 import java.text.SimpleDateFormat
 import java.time.Instant
@@ -87,12 +74,15 @@ import java.time.LocalDate
 import java.time.ZoneId
 import java.util.Date
 import java.util.Locale
+import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.flow.map
 
 private const val MODE_LIFTS = "lifts"
 private const val MODE_BODY = "body"
+private const val MODE_PHOTOS = "photos"
 
 @Composable
-fun ProgressScreen(onOpenHistory: () -> Unit, vm: ProgressViewModel = viewModel()) {
+fun ProgressScreen(onOpenHistory: () -> Unit, onOpenCheckIn: () -> Unit, vm: ProgressViewModel = viewModel()) {
     val sets by vm.sets.collectAsStateWithLifecycle()
     val sessions by vm.sessions.collectAsStateWithLifecycle()
     val measurements by vm.measurements.collectAsStateWithLifecycle()
@@ -109,185 +99,59 @@ fun ProgressScreen(onOpenHistory: () -> Unit, vm: ProgressViewModel = viewModel(
     val streak = Streaks.weeklyStreak(workoutDays, today)
     val thisWeek = Streaks.workoutsThisWeek(workoutDays, today)
 
-    Column(Modifier.fillMaxSize()) {
-        ScreenHeader(
-            title = "Progress & Records",
-            subtitle = "Track strength gains and body composition",
-            modifier = Modifier.padding(top = 12.dp),
-        )
-
-        // Stat Badges Row
-        Row(
-            Modifier
-                .fillMaxWidth()
-                .padding(horizontal = 16.dp, vertical = 6.dp),
-            horizontalArrangement = Arrangement.spacedBy(10.dp),
-        ) {
-            StatTile(
-                value = sessionCount.toString(),
-                label = "Total Sessions",
-                modifier = Modifier.weight(1f),
-                icon = Icons.AutoMirrored.Filled.ShowChart,
-                valueColor = MaterialTheme.colorScheme.primary,
-            )
-            StatTile(
-                value = weeksText(streak),
-                label = "Streak",
-                modifier = Modifier.weight(1f),
-                icon = Icons.Filled.LocalFireDepartment,
-                valueColor = MaterialTheme.colorScheme.secondary,
-            )
-            StatTile(
-                value = thisWeek.toString(),
-                label = "This Week",
-                modifier = Modifier.weight(1f),
-                icon = Icons.Filled.CalendarMonth,
-                valueColor = MaterialTheme.colorScheme.tertiary,
-            )
-        }
-
-        Row(
-            Modifier
-                .fillMaxWidth()
-                .padding(horizontal = 16.dp, vertical = 2.dp),
-            horizontalArrangement = Arrangement.End,
-        ) {
-            TextButton(
-                onClick = onOpenHistory,
-                shape = RoundedCornerShape(8.dp),
-            ) {
-                Icon(
-                    Icons.Filled.History,
-                    contentDescription = null,
-                    modifier = Modifier.size(16.dp).padding(end = 4.dp),
-                )
-                Text("Workout History & Logs", style = MaterialTheme.typography.labelMedium)
+    // Part of both lists, so the header scrolls away and leaves the room to the charts.
+    val header: LazyListScope.() -> Unit = {
+        item {
+            ScreenHeader(title = "Progress") {
+                TextButton(onClick = onOpenCheckIn) { Text("Check-in") }
+                TextButton(onClick = onOpenHistory) { Text("History") }
             }
         }
-
-        WarningsCard(warnings, Modifier.padding(horizontal = 16.dp, vertical = 4.dp))
-
-        // Modern Segmented Toggle: Lifts vs Body
-        Row(
-            modifier = Modifier
-                .fillMaxWidth()
-                .padding(horizontal = 16.dp, vertical = 6.dp)
-                .background(
-                    MaterialTheme.colorScheme.surfaceContainerHighest.copy(alpha = 0.5f),
-                    RoundedCornerShape(12.dp),
-                )
-                .padding(4.dp),
-            horizontalArrangement = Arrangement.spacedBy(4.dp),
-        ) {
-            val isLifts = mode == MODE_LIFTS
-            Box(
-                modifier = Modifier
-                    .weight(1f)
-                    .clip(RoundedCornerShape(9.dp))
-                    .background(if (isLifts) MaterialTheme.colorScheme.primaryContainer else Color.Transparent)
-                    .clickable { mode = MODE_LIFTS }
-                    .padding(vertical = 8.dp),
-                contentAlignment = Alignment.Center,
-            ) {
-                Row(
-                    verticalAlignment = Alignment.CenterVertically,
-                    horizontalArrangement = Arrangement.spacedBy(6.dp),
-                ) {
-                    Icon(
-                        Icons.Filled.FitnessCenter,
-                        contentDescription = null,
-                        modifier = Modifier.size(16.dp),
-                        tint = if (isLifts) MaterialTheme.colorScheme.onPrimaryContainer else MaterialTheme.colorScheme.onSurfaceVariant,
-                    )
-                    Text(
-                        "Lifts & PRs",
-                        style = MaterialTheme.typography.labelMedium,
-                        fontWeight = if (isLifts) FontWeight.Bold else FontWeight.Medium,
-                        color = if (isLifts) MaterialTheme.colorScheme.onPrimaryContainer else MaterialTheme.colorScheme.onSurfaceVariant,
-                    )
-                }
-            }
-
-            val isBody = mode == MODE_BODY
-            Box(
-                modifier = Modifier
-                    .weight(1f)
-                    .clip(RoundedCornerShape(9.dp))
-                    .background(if (isBody) MaterialTheme.colorScheme.primaryContainer else Color.Transparent)
-                    .clickable { mode = MODE_BODY }
-                    .padding(vertical = 8.dp),
-                contentAlignment = Alignment.Center,
-            ) {
-                Row(
-                    verticalAlignment = Alignment.CenterVertically,
-                    horizontalArrangement = Arrangement.spacedBy(6.dp),
-                ) {
-                    Icon(
-                        Icons.Filled.Straighten,
-                        contentDescription = null,
-                        modifier = Modifier.size(16.dp),
-                        tint = if (isBody) MaterialTheme.colorScheme.onPrimaryContainer else MaterialTheme.colorScheme.onSurfaceVariant,
-                    )
-                    Text(
-                        "Body Measurements",
-                        style = MaterialTheme.typography.labelMedium,
-                        fontWeight = if (isBody) FontWeight.Bold else FontWeight.Medium,
-                        color = if (isBody) MaterialTheme.colorScheme.onPrimaryContainer else MaterialTheme.colorScheme.onSurfaceVariant,
-                    )
-                }
-            }
-        }
-
-        if (mode == MODE_LIFTS) {
-            LiftsPanel(sets)
-        } else {
-            BodyPanel(
-                measurements = measurements,
-                onAdd = vm::addMeasurement,
-                onDelete = vm::deleteMeasurement,
+        item {
+            StatStrip(
+                listOf(
+                    "$sessionCount" to "Workouts",
+                    "$thisWeek" to "This week",
+                    weeksText(streak) to "Streak",
+                ),
             )
         }
+        if (warnings.isNotEmpty()) item { WarningsCard(warnings) }
+        item { Segmented(listOf(MODE_LIFTS to "Lifts", MODE_BODY to "Body", MODE_PHOTOS to "Photos"), mode, { mode = it }) }
+    }
+
+    when (mode) {
+        MODE_LIFTS -> LiftsPanel(sets, header)
+        MODE_PHOTOS -> PhotosPanel(header)
+        else -> BodyPanel(measurements, header, onAdd = vm::addMeasurement, onDelete = vm::deleteMeasurement)
     }
 }
 
 private fun weeksText(weeks: Int): String = if (weeks == 1) "1 wk" else "$weeks wks"
 
 @Composable
-private fun LiftsPanel(sets: List<com.bharath.homeforge.data.LoggedSet>) {
+private fun LiftsPanel(sets: List<LoggedSet>, header: LazyListScope.() -> Unit) {
     val history = remember(sets) { buildHistory(sets) }
     val names = remember(history) { history.keys.sorted() }
     var selected by rememberSaveable { mutableStateOf<String?>(null) }
     val current = selected?.takeIf { it in history } ?: names.firstOrNull()
 
     if (current == null) {
-        EmptyState(
-            icon = Icons.AutoMirrored.Filled.ShowChart,
-            title = "No lift data recorded yet",
-            message = "Complete a workout from the Workout tab and your lift progressions will chart here.",
-        )
+        LazyColumn(contentPadding = PaddingValues(16.dp), verticalArrangement = Arrangement.spacedBy(16.dp)) {
+            header()
+            item {
+                EmptyState(
+                    icon = Icons.AutoMirrored.Filled.ShowChart,
+                    title = "No lifts yet",
+                    message = "Finish a workout and each exercise gets its own chart here.",
+                )
+            }
+        }
         return
     }
 
-    LazyRow(
-        contentPadding = PaddingValues(horizontal = 16.dp, vertical = 6.dp),
-        horizontalArrangement = Arrangement.spacedBy(8.dp),
-    ) {
-        items(names) { name ->
-            val isSelected = name == current
-            FilterChip(
-                selected = isSelected,
-                onClick = { selected = name },
-                label = { Text(name, fontWeight = if (isSelected) FontWeight.Bold else FontWeight.Normal) },
-                shape = RoundedCornerShape(10.dp),
-                colors = FilterChipDefaults.filterChipColors(
-                    selectedContainerColor = MaterialTheme.colorScheme.primaryContainer,
-                    selectedLabelColor = MaterialTheme.colorScheme.onPrimaryContainer,
-                ),
-            )
-        }
-    }
-
     val points = history.getValue(current)
+    val unit = ExerciseLibrary.unitFor(current)
     val weighted = points.any { it.topWeightKg != null }
     val values = points.map { (if (weighted) it.topWeightKg ?: 0.0 else it.totalReps.toDouble()).toFloat() }
     val best = remember(sets, current) {
@@ -297,88 +161,63 @@ private fun LiftsPanel(sets: List<com.bharath.homeforge.data.LoggedSet>) {
     LazyColumn(
         modifier = Modifier.fillMaxSize(),
         contentPadding = PaddingValues(16.dp),
-        verticalArrangement = Arrangement.spacedBy(14.dp),
+        verticalArrangement = Arrangement.spacedBy(16.dp),
     ) {
+        header()
         item {
-            Plate(
-                Modifier.fillMaxWidth(),
-                accent = PlateAccent.EMBER,
-                cornerRadius = 18.dp,
-            ) {
-                Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
-                    Row(
-                        modifier = Modifier.fillMaxWidth(),
-                        verticalAlignment = Alignment.CenterVertically,
-                        horizontalArrangement = Arrangement.SpaceBetween,
-                    ) {
-                        Column {
-                            Text(
-                                text = current,
-                                style = MaterialTheme.typography.titleLarge,
-                                fontWeight = FontWeight.Bold,
-                            )
-                            Text(
-                                text = if (weighted) "Top load per session (kg)" else "Total reps per session",
-                                style = MaterialTheme.typography.bodySmall,
-                                color = MaterialTheme.colorScheme.onSurfaceVariant,
-                            )
-                        }
-
-                        if (best != null) {
-                            Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
-                                Surface(
-                                    shape = RoundedCornerShape(10.dp),
-                                    color = MaterialTheme.colorScheme.primaryContainer,
-                                ) {
-                                    Column(Modifier.padding(horizontal = 10.dp, vertical = 6.dp)) {
-                                        Text(
-                                            text = "ALL-TIME BEST",
-                                            style = MaterialTheme.typography.labelSmall,
-                                            fontWeight = FontWeight.Bold,
-                                            color = MaterialTheme.colorScheme.primary,
-                                        )
-                                        Text(
-                                            text = if (best.weightKg != null) "${formatKg(best.weightKg)} kg × ${best.reps}" else "${best.reps} reps",
-                                            style = MaterialTheme.typography.labelLarge,
-                                            fontWeight = FontWeight.Bold,
-                                            color = MaterialTheme.colorScheme.onPrimaryContainer,
-                                        )
-                                    }
-                                }
-                                if (best.weightKg != null) {
-                                    val e1RM = PersonalRecords.estimated1RM(best.weightKg, best.reps)
-                                    Surface(
-                                        shape = RoundedCornerShape(10.dp),
-                                        color = MaterialTheme.colorScheme.secondaryContainer,
-                                    ) {
-                                        Column(Modifier.padding(horizontal = 10.dp, vertical = 6.dp)) {
-                                            Text(
-                                                text = "EST. 1RM",
-                                                style = MaterialTheme.typography.labelSmall,
-                                                fontWeight = FontWeight.Bold,
-                                                color = MaterialTheme.colorScheme.secondary,
-                                            )
-                                            Text(
-                                                text = "${formatKg(e1RM)} kg",
-                                                style = MaterialTheme.typography.labelLarge,
-                                                fontWeight = FontWeight.Bold,
-                                                color = MaterialTheme.colorScheme.onSecondaryContainer,
-                                            )
-                                        }
-                                    }
-                                }
-                            }
-                        }
+            LazyRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                items(names) { name ->
+                    FilterChip(
+                        selected = name == current,
+                        onClick = { selected = name },
+                        label = { Text(name) },
+                        shape = CircleShape,
+                        colors = FilterChipDefaults.filterChipColors(
+                            selectedContainerColor = MaterialTheme.colorScheme.primaryContainer,
+                            selectedLabelColor = MaterialTheme.colorScheme.onPrimaryContainer,
+                        ),
+                    )
+                }
+            }
+        }
+        item {
+            Plate(Modifier.fillMaxWidth()) {
+                Column(Modifier.padding(20.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                    Text(current, style = MaterialTheme.typography.titleLarge)
+                    if (best != null) {
+                        val bestText = if (best.weightKg != null) "${formatKg(best.weightKg)} kg × ${best.reps}" else "${best.reps} $unit"
+                        Text(bestText, style = ReadoutTextStyle)
+                        Text(
+                            if (best.weightKg != null) {
+                                "Best set. That's about %.1f kg for a single rep.".format(PersonalRecords.estimated1RM(best.weightKg, best.reps))
+                            } else {
+                                "Best set"
+                            },
+                            style = MaterialTheme.typography.bodyMedium,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        )
                     }
-
-                    LineChart(values)
+                    if (values.size > 1) {
+                        LineChart(values)
+                        Text(
+                            if (weighted) "Top weight each session (kg)" else if (unit == "sec") "Total seconds each session" else "Total reps each session",
+                            style = MaterialTheme.typography.bodySmall,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        )
+                    } else {
+                        Text(
+                            "Do this exercise once more to see a chart.",
+                            style = MaterialTheme.typography.bodyMedium,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        )
+                    }
                 }
             }
         }
 
         item {
             Text(
-                text = "Session History (${points.size})",
+                text = "Sessions",
                 style = MaterialTheme.typography.titleMedium,
                 fontWeight = FontWeight.Bold,
                 color = MaterialTheme.colorScheme.onSurface,
@@ -387,7 +226,7 @@ private fun LiftsPanel(sets: List<com.bharath.homeforge.data.LoggedSet>) {
         }
 
         items(points.reversed()) { point ->
-            SessionRow(point, weighted)
+            SessionRow(point, weighted, unit)
         }
     }
 }
@@ -395,6 +234,7 @@ private fun LiftsPanel(sets: List<com.bharath.homeforge.data.LoggedSet>) {
 @Composable
 private fun BodyPanel(
     measurements: List<Measurement>,
+    header: LazyListScope.() -> Unit,
     onAdd: (MeasurementType, Double) -> Unit,
     onDelete: (Measurement) -> Unit,
 ) {
@@ -409,6 +249,7 @@ private fun BodyPanel(
         contentPadding = PaddingValues(16.dp),
         verticalArrangement = Arrangement.spacedBy(14.dp),
     ) {
+        header()
         item {
             LazyRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                 items(MeasurementType.entries) { option ->
@@ -434,7 +275,7 @@ private fun BodyPanel(
             ) {
                 Column(Modifier.padding(14.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
                     Text(
-                        text = "Log New Entry: ${type.label}",
+                        text = "Log ${type.label.lowercase()}",
                         style = MaterialTheme.typography.titleMedium,
                         fontWeight = FontWeight.Bold,
                     )
@@ -445,7 +286,7 @@ private fun BodyPanel(
                         OutlinedTextField(
                             value = input,
                             onValueChange = { input = it },
-                            label = { Text("Value (${type.unit})") },
+                            label = { Text(type.unit) },
                             singleLine = true,
                             keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal),
                             modifier = Modifier.weight(1f),
@@ -486,31 +327,32 @@ private fun BodyPanel(
             item {
                 EmptyState(
                     icon = Icons.Filled.Straighten,
-                    title = "No ${type.label.lowercase()} entries",
-                    message = "Add your first measurement above to start tracking your physique progress.",
+                    title = "No ${type.label.lowercase()} logged",
+                    message = "Add your first one above.",
                 )
             }
         } else {
             item {
                 Plate(
                     Modifier.fillMaxWidth(),
-                    accent = PlateAccent.EMBER,
                     cornerRadius = 16.dp,
                 ) {
                     Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
                         Text(
-                            text = "${type.label} Trend (${type.unit})",
+                            text = type.label,
                             style = MaterialTheme.typography.titleMedium,
                             fontWeight = FontWeight.Bold,
                         )
                         val change = entries.last().value - entries.first().value
                         Text(
-                            text = "Latest: ${formatKg(entries.last().value)} ${type.unit}" +
-                                if (entries.size > 1) " • ${if (change >= 0) "+" else ""}${"%.1f".format(change)} since start" else "",
+                            text = when {
+                                entries.size > 1 -> "Latest ${formatKg(entries.last().value)} ${type.unit}, %+.1f since you started".format(change)
+                                else -> "Latest ${formatKg(entries.last().value)} ${type.unit}"
+                            },
                             style = MaterialTheme.typography.bodyMedium,
                             color = MaterialTheme.colorScheme.onSurfaceVariant,
                         )
-                        LineChart(entries.map { it.value.toFloat() })
+                        if (entries.size > 1) LineChart(entries.map { it.value.toFloat() })
                     }
                 }
             }
@@ -557,6 +399,7 @@ private fun BodyPanel(
 @Composable
 private fun LineChart(values: List<Float>) {
     val color = MaterialTheme.colorScheme.primary
+    val ring = MaterialTheme.colorScheme.surfaceVariant
     Canvas(
         Modifier
             .fillMaxWidth()
@@ -601,14 +444,14 @@ private fun LineChart(values: List<Float>) {
         }
         values.indices.forEach {
             val p = point(it)
-            drawCircle(Color.White, radius = 5.dp.toPx(), center = p)
+            drawCircle(ring, radius = 5.dp.toPx(), center = p)
             drawCircle(color, radius = 3.5.dp.toPx(), center = p)
         }
     }
 }
 
 @Composable
-private fun SessionRow(point: SessionPoint, weighted: Boolean) {
+private fun SessionRow(point: SessionPoint, weighted: Boolean, unit: String) {
     val date = remember(point.time) { formatDate(point.time) }
     Plate(
         Modifier.fillMaxWidth(),
@@ -629,7 +472,7 @@ private fun SessionRow(point: SessionPoint, weighted: Boolean) {
                 )
                 if (weighted) {
                     Text(
-                        text = "Total Volume: ${formatKg(point.volumeKg)} kg",
+                        text = "${formatKg(point.volumeKg)} kg lifted",
                         style = MaterialTheme.typography.bodySmall,
                         color = MaterialTheme.colorScheme.onSurfaceVariant,
                     )
@@ -637,7 +480,7 @@ private fun SessionRow(point: SessionPoint, weighted: Boolean) {
             }
 
             TagPill(
-                text = if (weighted) "Top: ${formatKg(point.topWeightKg ?: 0.0)} kg" else "${point.totalReps} reps",
+                text = if (weighted) "Top: ${formatKg(point.topWeightKg ?: 0.0)} kg" else "${point.totalReps} $unit",
                 color = MaterialTheme.colorScheme.primary,
             )
         }

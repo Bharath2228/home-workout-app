@@ -18,8 +18,9 @@ class GoalProfileTest {
     }
 
     @Test
-    fun weightLossRaisesReps() {
-        assertEquals(10..13, GoalProfile.reps(Goal.WEIGHT_LOSS, Movement.SQUAT, 8..10, false))
+    fun weightLossKeepsCompoundsHeavyAndRaisesIsolationReps() {
+        assertEquals(8..10, GoalProfile.reps(Goal.WEIGHT_LOSS, Movement.SQUAT, 8..10, false))
+        assertEquals(12..15, GoalProfile.reps(Goal.WEIGHT_LOSS, Movement.BICEP, 10..12, false))
     }
 
     @Test

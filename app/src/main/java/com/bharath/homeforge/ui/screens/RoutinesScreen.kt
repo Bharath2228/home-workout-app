@@ -1,33 +1,26 @@
 package com.bharath.homeforge.ui.screens
 
-import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
-import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
-import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.lazy.LazyColumn
-import androidx.compose.foundation.lazy.itemsIndexed
-import androidx.compose.foundation.shape.CircleShape
-import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.lazy.items
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.filled.FitnessCenter
-import androidx.compose.material.icons.filled.Info
+import androidx.compose.material.icons.filled.CalendarMonth
 import androidx.compose.material.icons.filled.SwapHoriz
-import androidx.compose.material.icons.filled.Timer
+import androidx.compose.material3.Button
+import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
-import androidx.compose.material3.IconButtonDefaults
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -36,30 +29,32 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.draw.clip
-import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewmodel.compose.viewModel
 import com.bharath.homeforge.data.SwapRepository
+import com.bharath.homeforge.domain.CustomWorkout
 import com.bharath.homeforge.domain.Equipment
+import com.bharath.homeforge.domain.PlanHelper
 import com.bharath.homeforge.domain.PlannedExercise
 import com.bharath.homeforge.domain.PlateLoader
 import com.bharath.homeforge.domain.Rig
 import com.bharath.homeforge.domain.Rotation
 import com.bharath.homeforge.domain.RoutineGenerator
+import com.bharath.homeforge.domain.Split
 import com.bharath.homeforge.ui.RoutinesViewModel
-import com.bharath.homeforge.ui.formatClock
+import com.bharath.homeforge.ui.formatKg
 import com.bharath.homeforge.ui.theme.Plate
+import com.bharath.homeforge.ui.theme.ReadoutTextStyleSmall
 import com.bharath.homeforge.ui.theme.ScreenHeader
-import com.bharath.homeforge.ui.theme.StepBadge
-import com.bharath.homeforge.ui.theme.TagPill
+import com.bharath.homeforge.ui.theme.Segmented
 
 @Composable
 fun RoutinesScreen(
     onOpenExercise: (String) -> Unit,
     onOpenCalendar: () -> Unit,
+    onEditWorkout: (Long?) -> Unit,
+    onStartWorkout: ((CustomWorkout) -> Unit)?,
     vm: RoutinesViewModel = viewModel(),
 ) {
     val equipment by vm.equipment.collectAsStateWithLifecycle()
@@ -68,6 +63,7 @@ fun RoutinesScreen(
     val userPrefs by vm.userPrefs.collectAsStateWithLifecycle()
     val schedule by vm.schedule.collectAsStateWithLifecycle()
     val levelStatus by vm.levelStatus.collectAsStateWithLifecycle()
+    val customWorkouts by vm.customWorkouts.collectAsStateWithLifecycle()
     val nextDay = schedule.nextDayIndex
 
     val program = userPrefs.program
@@ -88,46 +84,106 @@ fun RoutinesScreen(
         userPrefs.noEquipment,
     )
 
-    Column(Modifier.fillMaxSize()) {
-        ScreenHeader(
-            title = "Routines",
-            subtitle = "Your structured progression plan",
-            modifier = Modifier.padding(top = 12.dp),
-        )
-
-        PlanSummary(
-            program = program,
-            headline = scheduleHeadline(program, schedule, userPrefs.startEpochDay),
-            rotationText = if (rotation.enabled) {
-                "Exercise block ${rotation.block() + 1}, week ${rotation.week()} of ${Rotation.WEEKS_PER_BLOCK}"
-            } else {
-                null
-            },
-            status = levelStatus,
-            noEquipment = userPrefs.noEquipment,
-            onNoEquipmentChange = vm::setNoEquipment,
-            active = active,
-            modifier = Modifier.padding(horizontal = 16.dp, vertical = 8.dp),
-            onChangePlan = { picking = true },
-            onOpenCalendar = onOpenCalendar,
-        )
-
-        PlanDayTabs(program, tab, nextDay) { chosenTab = it }
-
-        LazyColumn(
-            modifier = Modifier.fillMaxSize(),
-            contentPadding = PaddingValues(16.dp),
-            verticalArrangement = Arrangement.spacedBy(10.dp),
-        ) {
-            itemsIndexed(routine.items, key = { _, item -> item.slotIndex }) { index, item ->
-                ExerciseCard(
-                    step = index + 1,
-                    item = item,
-                    equipment = equipment,
-                    onInfo = { onOpenExercise(item.exercise.name) },
-                    onSwap = { vm.swap(active.split, active.dayIndex, item.slotIndex) },
-                    onShowPlates = { rig, kg -> visualPlateTarget = rig to kg },
+    LazyColumn(
+        modifier = Modifier.fillMaxSize(),
+        contentPadding = PaddingValues(16.dp),
+        verticalArrangement = Arrangement.spacedBy(16.dp),
+    ) {
+        item {
+            ScreenHeader(title = "Plan", subtitle = program.label) {
+                TextButton(onClick = { picking = true }) { Text("Change") }
+                IconButton(onClick = onOpenCalendar) { Icon(Icons.Filled.CalendarMonth, contentDescription = "Calendar") }
+            }
+        }
+        item { DayChips(program, tab, nextDay, { chosenTab = it }) }
+        item {
+            Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                Text(PlanHelper.focusText(active.split, active.dayIndex), style = MaterialTheme.typography.bodyLarge)
+                Text(
+                    "${routine.items.size} exercises, about ${RoutineGenerator.estimatedMinutes(routine)} min",
+                    style = MaterialTheme.typography.bodyMedium,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
                 )
+                if (active.split == Split.CORE_DAY) {
+                    Text(
+                        "An extra for a rest day. It doesn't count toward your streak or rest-day warnings.",
+                        style = MaterialTheme.typography.bodyMedium,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    )
+                }
+            }
+        }
+        item {
+            Plate(Modifier.fillMaxWidth()) {
+                Column {
+                    routine.items.forEachIndexed { index, item ->
+                        if (index > 0) HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
+                        ExerciseLine(
+                            item = item,
+                            equipment = equipment,
+                            onInfo = { onOpenExercise(item.exercise.name) },
+                            onSwap = { vm.swap(active.split, active.dayIndex, item.slotIndex) },
+                            onShowPlates = { rig, kg -> visualPlateTarget = rig to kg },
+                        )
+                    }
+                }
+            }
+        }
+        item {
+            Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                Segmented(
+                    options = listOf(false to "My plates", true to "Bodyweight only"),
+                    selected = userPrefs.noEquipment,
+                    onSelect = vm::setNoEquipment,
+                )
+                Text(
+                    levelText(levelStatus) + if (rotation.enabled) {
+                        " Exercises change every ${Rotation.WEEKS_PER_BLOCK} weeks; this is week ${rotation.week()}."
+                    } else {
+                        ""
+                    },
+                    style = MaterialTheme.typography.bodyMedium,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                )
+            }
+        }
+        item {
+            Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+                Text("Your own workouts", style = MaterialTheme.typography.titleLarge, modifier = Modifier.weight(1f))
+                TextButton(onClick = { onEditWorkout(null) }) { Text("New") }
+            }
+            if (customWorkouts.isEmpty()) {
+                Text(
+                    "Pick exercises, sets and reps yourself. Saved workouts also show up on Today.",
+                    style = MaterialTheme.typography.bodyMedium,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                )
+            }
+        }
+        items(customWorkouts, key = { it.id }) { workout ->
+            val minutes = remember(workout, equipment, userPrefs, levelStatus.level) {
+                RoutineGenerator.estimatedMinutes(workout.toRoutine(equipment, userPrefs.goal, levelStatus.level))
+            }
+            Plate(Modifier.fillMaxWidth(), onClick = { onEditWorkout(workout.id) }) {
+                Row(
+                    Modifier.padding(start = 20.dp, end = 12.dp, top = 12.dp, bottom = 12.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(12.dp),
+                ) {
+                    Column(Modifier.weight(1f)) {
+                        Text(workout.name, style = MaterialTheme.typography.titleMedium)
+                        Text(
+                            (if (workout.exercises.size == 1) "1 exercise" else "${workout.exercises.size} exercises") + ", about $minutes min",
+                            style = MaterialTheme.typography.bodyMedium,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        )
+                    }
+                    Button(
+                        onClick = { onStartWorkout?.invoke(workout) },
+                        enabled = onStartWorkout != null,
+                        modifier = Modifier.heightIn(min = 48.dp),
+                    ) { Text("Start") }
+                }
             }
         }
     }
@@ -157,143 +213,60 @@ fun RoutinesScreen(
     }
 }
 
+/** Tap the row for instructions, the plates for the loading picture, or the arrows for a different exercise. */
 @Composable
-private fun ExerciseCard(
-    step: Int,
+private fun ExerciseLine(
     item: PlannedExercise,
     equipment: Equipment,
     onInfo: () -> Unit,
     onSwap: () -> Unit,
     onShowPlates: (Rig, Double) -> Unit,
 ) {
-    Plate(
-        Modifier.fillMaxWidth(),
-        cornerRadius = 16.dp,
+    val rig = item.exercise.rig
+    val kg = item.weightKg
+    Row(
+        Modifier
+            .fillMaxWidth()
+            .clickable(onClick = onInfo)
+            .padding(start = 12.dp, end = 8.dp, top = 12.dp, bottom = 12.dp),
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.spacedBy(8.dp),
     ) {
-        Row(
-            Modifier.padding(14.dp),
-            verticalAlignment = Alignment.CenterVertically,
-        ) {
-            StepBadge(step, modifier = Modifier.padding(end = 12.dp))
-
-            Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(6.dp)) {
-                Text(
-                    text = item.exercise.name,
-                    style = MaterialTheme.typography.titleMedium,
-                    fontWeight = FontWeight.Bold,
-                )
-
-                val unit = if (item.exercise.timed) "sec" else "reps"
-                Row(
-                    verticalAlignment = Alignment.CenterVertically,
-                    horizontalArrangement = Arrangement.spacedBy(6.dp),
-                ) {
-                    TagPill(
-                        text = "${item.sets} × ${item.reps.first}-${item.reps.last} $unit",
-                        color = MaterialTheme.colorScheme.primary,
-                    )
-
-                    TagPill(
-                        text = "${item.restSeconds}s rest",
-                        color = MaterialTheme.colorScheme.secondary,
-                        icon = Icons.Filled.Timer,
-                    )
-                }
-
-                Row(
-                    verticalAlignment = Alignment.CenterVertically,
-                    horizontalArrangement = Arrangement.spacedBy(6.dp),
-                ) {
-                    Icon(
-                        Icons.Filled.FitnessCenter,
-                        contentDescription = null,
-                        tint = MaterialTheme.colorScheme.onSurfaceVariant,
-                        modifier = Modifier.size(14.dp),
-                    )
+        ExerciseThumbnail(item.exercise)
+        Column(Modifier.weight(1f)) {
+            Text(item.exercise.name, style = MaterialTheme.typography.titleMedium)
+            Text(
+                "${targetText(item)}, ${item.restSeconds} s rest",
+                style = MaterialTheme.typography.bodyMedium,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+            )
+            if (rig != null && kg != null) {
+                PlateLoader.describe(equipment, rig, kg)?.let { plates ->
                     Text(
-                        loadText(item),
-                        style = MaterialTheme.typography.bodySmall,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant,
-                    )
-                }
-
-                val rig = item.exercise.rig
-                val weightKg = item.weightKg
-
-                if (rig != null && weightKg != null) {
-                    val plates = PlateLoader.describe(equipment, rig, weightKg)
-                    if (plates != null) {
-                        Surface(
-                            shape = RoundedCornerShape(6.dp),
-                            color = MaterialTheme.colorScheme.surfaceContainerHighest.copy(alpha = 0.5f),
-                            modifier = Modifier
-                                .clip(RoundedCornerShape(6.dp))
-                                .clickable { onShowPlates(rig, weightKg) },
-                        ) {
-                            Row(
-                                Modifier.padding(horizontal = 8.dp, vertical = 3.dp),
-                                verticalAlignment = Alignment.CenterVertically,
-                                horizontalArrangement = Arrangement.spacedBy(4.dp),
-                            ) {
-                                Icon(
-                                    Icons.Filled.FitnessCenter,
-                                    contentDescription = "View plate setup",
-                                    modifier = Modifier.size(11.dp),
-                                    tint = MaterialTheme.colorScheme.onSurfaceVariant,
-                                )
-                                Text(
-                                    text = plates,
-                                    style = MaterialTheme.typography.labelSmall,
-                                    color = MaterialTheme.colorScheme.onSurfaceVariant,
-                                )
-                            }
-                        }
-                    }
-                }
-            }
-
-            // Quick actions
-            Row(horizontalArrangement = Arrangement.spacedBy(4.dp)) {
-                IconButton(
-                    onClick = onInfo,
-                    colors = IconButtonDefaults.iconButtonColors(
-                        containerColor = MaterialTheme.colorScheme.surfaceContainerHighest.copy(alpha = 0.4f),
-                        contentColor = MaterialTheme.colorScheme.onSurfaceVariant,
-                    ),
-                    modifier = Modifier.size(36.dp),
-                ) {
-                    Icon(
-                        Icons.Filled.Info,
-                        contentDescription = "How to do ${item.exercise.name}",
-                        modifier = Modifier.size(18.dp),
-                    )
-                }
-                IconButton(
-                    onClick = onSwap,
-                    colors = IconButtonDefaults.iconButtonColors(
-                        containerColor = MaterialTheme.colorScheme.surfaceContainerHighest.copy(alpha = 0.4f),
-                        contentColor = MaterialTheme.colorScheme.onSurfaceVariant,
-                    ),
-                    modifier = Modifier.size(36.dp),
-                ) {
-                    Icon(
-                        Icons.Filled.SwapHoriz,
-                        contentDescription = "Swap exercise",
-                        modifier = Modifier.size(18.dp),
+                        plates,
+                        style = MaterialTheme.typography.labelLarge,
+                        color = MaterialTheme.colorScheme.primary,
+                        modifier = Modifier
+                            .clickable(onClickLabel = "Show plates") { onShowPlates(rig, kg) }
+                            .padding(vertical = 6.dp),
                     )
                 }
             }
         }
-    }
-}
-
-
-private fun loadText(item: PlannedExercise): String {
-    val kg = item.weightKg ?: return "Bodyweight"
-    return when (item.exercise.rig) {
-        Rig.DUMBBELL_PAIR -> "$kg kg / dumbbell"
-        Rig.SINGLE_DUMBBELL -> "$kg kg dumbbell"
-        Rig.BARBELL -> "$kg kg on bar"
-        null -> "Bodyweight"
+        if (kg != null) {
+            Column(horizontalAlignment = Alignment.End) {
+                Text("${formatKg(kg)} kg", style = ReadoutTextStyleSmall)
+                if (rig == Rig.DUMBBELL_PAIR) {
+                    Text("each", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                }
+            }
+        }
+        IconButton(onClick = onSwap) {
+            Icon(
+                Icons.Filled.SwapHoriz,
+                contentDescription = "Swap ${item.exercise.name}",
+                tint = MaterialTheme.colorScheme.onSurfaceVariant,
+            )
+        }
     }
 }

@@ -6,7 +6,6 @@ import android.net.Uri
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
-import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -27,7 +26,6 @@ import androidx.compose.material.icons.filled.PlayCircle
 import androidx.compose.material.icons.filled.WarningAmber
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
-import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
@@ -36,7 +34,6 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalContext
@@ -90,6 +87,12 @@ fun ExerciseDetailScreen(name: String, onBack: () -> Unit) {
                 }
             }
 
+            if (exercise != null) {
+                Plate(Modifier.fillMaxWidth(), cornerRadius = 16.dp) {
+                    AnimatedExerciseFigure(exercise, Modifier.fillMaxWidth().height(230.dp).padding(20.dp))
+                }
+            }
+
             // Exercise Media / Images Card
             if (media != null) {
                 Plate(
@@ -138,7 +141,7 @@ fun ExerciseDetailScreen(name: String, onBack: () -> Unit) {
                 Plate(Modifier.fillMaxWidth(), cornerRadius = 16.dp) {
                     Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
                         Text(
-                            text = "Execution Steps",
+                            text = "How to do it",
                             style = MaterialTheme.typography.titleMedium,
                             fontWeight = FontWeight.Bold,
                         )
@@ -179,7 +182,7 @@ fun ExerciseDetailScreen(name: String, onBack: () -> Unit) {
                                 Icon(Icons.Filled.Check, contentDescription = null, tint = ForgePalette.Success, modifier = Modifier.size(16.dp))
                             }
                             Text(
-                                "Key Form Cues",
+                                "Keep in mind",
                                 style = MaterialTheme.typography.titleMedium,
                                 fontWeight = FontWeight.Bold,
                                 color = ForgePalette.Success,
@@ -218,7 +221,7 @@ fun ExerciseDetailScreen(name: String, onBack: () -> Unit) {
                                 Icon(Icons.Filled.WarningAmber, contentDescription = null, tint = MaterialTheme.colorScheme.tertiary, modifier = Modifier.size(16.dp))
                             }
                             Text(
-                                "Common Mistakes to Avoid",
+                                "Common mistakes",
                                 style = MaterialTheme.typography.titleMedium,
                                 fontWeight = FontWeight.Bold,
                                 color = MaterialTheme.colorScheme.tertiary,
@@ -251,7 +254,7 @@ fun ExerciseDetailScreen(name: String, onBack: () -> Unit) {
                     contentDescription = null,
                     modifier = Modifier.size(20.dp).padding(end = 6.dp),
                 )
-                Text("Watch Video Demonstration", style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.Bold)
+                Text("Search for a video", style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.Bold)
             }
         }
     }

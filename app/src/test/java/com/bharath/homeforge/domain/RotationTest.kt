@@ -31,7 +31,7 @@ class RotationTest {
     @Test
     fun rotationChangesExercisesButKeepsDaysValid() {
         val equipment = Equipment.Default
-        Split.entries.forEach { split ->
+        (Split.entries - Split.CUSTOM).forEach { split ->
             split.dayNames.indices.forEach { day ->
                 val base = RoutineGenerator.generate(split, day, equipment)
                 val next = RoutineGenerator.generate(split, day, equipment, rotation = 1)

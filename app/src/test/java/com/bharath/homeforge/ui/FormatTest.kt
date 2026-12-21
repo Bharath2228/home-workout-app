@@ -13,6 +13,21 @@ class FormatTest {
     }
 
     @Test
+    fun decimalsAcceptACommaOrADot() {
+        assertEquals(12.5, parseDecimal("12,5")!!, 0.0)
+        assertEquals(12.5, parseDecimal(" 12.5 ")!!, 0.0)
+        assertEquals(null, parseDecimal(""))
+    }
+
+    @Test
+    fun weightsHaveNoFloatingPointNoise() {
+        assertEquals("4.9", formatKg(3.5 * (1 + 12 / 30.0)))
+        assertEquals("20", formatKg(20.0))
+        assertEquals("1.25", formatKg(1.25))
+        assertEquals("0", formatKg(0.0))
+    }
+
+    @Test
     fun runningClockOverAnHour() {
         assertEquals("1:05:09", formatDuration(3600 + 5 * 60 + 9))
     }

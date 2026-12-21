@@ -11,27 +11,36 @@ import java.time.ZoneId
 
 object ReminderScheduler {
 
-    /** Replaces any pending alarm with one for the next training-day reminder, if reminders are on. */
+    const val ACTION_TRAIN = "com.bharath.homeforge.REMIND_TRAIN"
+    const val ACTION_CHECK_IN = "com.bharath.homeforge.REMIND_CHECK_IN"
+
+    private const val SUNDAY = 7
+    private const val CHECK_IN_HOUR = 19
+
+    /** Replaces pending alarms with the next training-day reminder and the next Sunday check-in, if they are on. */
     fun schedule(context: Context) {
         val app = context.applicationContext
-        val alarmManager = app.getSystemService(AlarmManager::class.java) ?: return
-        val pending = pendingIntent(app)
-        alarmManager.cancel(pending)
-
         val prefs = UserPrefsRepository.get(app).userPrefs.value
-        if (!prefs.remindersEnabled) return
-        val next = ReminderTime.next(prefs.trainingDays, prefs.reminderHour, prefs.reminderMinute, LocalDateTime.now())
-            ?: return
-        val millis = next.atZone(ZoneId.systemDefault()).toInstant().toEpochMilli()
-        // Inexact on purpose: exact alarms need a special permission, and a few minutes of drift is fine here.
-        alarmManager.setAndAllowWhileIdle(AlarmManager.RTC_WAKEUP, millis, pending)
+        val now = LocalDateTime.now()
+        set(app, ACTION_TRAIN, if (prefs.remindersEnabled) ReminderTime.next(prefs.trainingDays, prefs.reminderHour, prefs.reminderMinute, now) else null)
+        set(app, ACTION_CHECK_IN, if (prefs.weeklyCheckIn) ReminderTime.next(setOf(SUNDAY), CHECK_IN_HOUR, 0, now) else null)
     }
 
-    private fun pendingIntent(context: Context): PendingIntent =
-        PendingIntent.getBroadcast(
+    private fun set(context: Context, action: String, time: LocalDateTime?) {
+        val alarmManager = context.getSystemService(AlarmManager::class.java) ?: return
+        val pending = PendingIntent.getBroadcast(
             context,
             0,
-            Intent(context, ReminderReceiver::class.java),
+            Intent(context, ReminderReceiver::class.java).setAction(action),
             PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE,
         )
+        alarmManager.cancel(pending)
+        if (time == null) return
+        // Inexact on purpose: exact alarms need a special permission, and a few minutes of drift is fine here.
+        alarmManager.setAndAllowWhileIdle(
+            AlarmManager.RTC_WAKEUP,
+            time.atZone(ZoneId.systemDefault()).toInstant().toEpochMilli(),
+            pending,
+        )
+    }
 }

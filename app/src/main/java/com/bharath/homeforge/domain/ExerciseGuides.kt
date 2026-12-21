@@ -959,5 +959,82 @@ object ExerciseGuides {
             cues = listOf("Lead with your thumbs turning up as you lift.", "Squeeze your shoulder blades at the top.", "Keep the movement slow on the way down."),
             mistakes = listOf("Shrugging your shoulders up toward your ears.", "Using momentum instead of control.", "Arching your lower back to gain range."),
         ),
+        "Step jack" to guide(
+            steps = listOf(
+                "Stand tall with your feet together and arms at your sides.",
+                "Step one foot out to the side while you sweep both arms overhead.",
+                "Step back in, lower your arms and repeat on the other side.",
+                "Keep a quick, even rhythm until the time is up.",
+            ),
+            cues = listOf("Stay light on your feet.", "Reach fully overhead.", "Breathe in a steady rhythm."),
+            mistakes = listOf("Moving too slowly to raise your heart rate.", "Bending forward at the waist."),
+        ),
+        "Shadow boxing" to guide(
+            steps = listOf(
+                "Stand with one foot slightly in front, knees soft and fists by your chin.",
+                "Punch straight out with one hand, turning your hips into it.",
+                "Bring it straight back to your chin as the other hand goes.",
+                "Keep moving your feet and swap your front foot halfway.",
+            ),
+            cues = listOf("Turn from your hips, not just your arms.", "Keep your hands up between punches.", "Breathe out on every punch."),
+            mistakes = listOf("Snapping your elbow fully straight.", "Letting your hands drop to your waist."),
+        ),
+        "Marching knee drive" to guide(
+            steps = listOf(
+                "Stand tall with your arms bent at your sides.",
+                "Drive one knee up to hip height while the opposite arm swings forward.",
+                "Put the foot down softly and drive the other knee up.",
+                "Keep a brisk marching pace until the time is up.",
+            ),
+            cues = listOf("Stand tall through your chest.", "Pump your arms to set the pace.", "Land softly on the ball of your foot."),
+            mistakes = listOf("Leaning back to lift the knee.", "Letting the knees stay low as you tire."),
+        ),
+        "Jumping jack" to guide(
+            steps = listOf(
+                "Stand tall with your feet together and arms at your sides.",
+                "Jump your feet wider than your shoulders while you swing your arms overhead.",
+                "Jump back to the start and repeat without stopping.",
+            ),
+            cues = listOf("Land softly with bent knees.", "Keep your core lightly braced.", "Find a pace you can hold for the full time."),
+            mistakes = listOf("Landing on stiff, straight legs.", "Half-raising your arms."),
+        ),
+        "Skater hop" to guide(
+            steps = listOf(
+                "Stand on your right leg with the knee slightly bent.",
+                "Hop sideways to your left leg, letting the right leg sweep behind you.",
+                "Hold for a moment, then hop back the other way.",
+            ),
+            cues = listOf("Push off the whole foot.", "Keep your knee in line with your toes.", "Swing your arms across for balance."),
+            mistakes = listOf("Letting the landing knee cave inward.", "Hopping too far to land under control."),
+        ),
+        "Squat thrust" to guide(
+            steps = listOf(
+                "Stand with your feet hip-width apart, then squat and put your hands on the floor.",
+                "Jump or step both feet back to a push-up position.",
+                "Jump or step your feet back to your hands.",
+                "Stand up tall and repeat.",
+            ),
+            cues = listOf("Brace your stomach before your feet go back.", "Keep your hands under your shoulders.", "Step instead of jumping whenever you need to."),
+            mistakes = listOf("Letting your hips sag in the push-up position.", "Rounding your back to reach the floor."),
+        ),
+        "Burpee" to guide(
+            steps = listOf(
+                "Squat down and put your hands on the floor.",
+                "Jump your feet back and lower your chest to the floor.",
+                "Push up, jump your feet back to your hands, then jump up with your arms overhead.",
+                "Land softly and go straight into the next one.",
+            ),
+            cues = listOf("Pick a pace you can keep for the whole set.", "Land with soft knees.", "Keep your body in one line as you push up."),
+            mistakes = listOf("Dropping to the floor without control.", "Letting your lower back sag."),
+        ),
+        "High knees" to guide(
+            steps = listOf(
+                "Stand tall with your feet hip-width apart.",
+                "Run on the spot, driving each knee up to hip height.",
+                "Pump your arms in time with your legs until the time is up.",
+            ),
+            cues = listOf("Stay on the balls of your feet.", "Keep your chest tall.", "Aim for quick, light steps."),
+            mistakes = listOf("Leaning back.", "Landing heavily on your heels."),
+        ),
     )
 }

@@ -38,13 +38,11 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import com.bharath.homeforge.domain.Goal
 import com.bharath.homeforge.domain.Level
-import com.bharath.homeforge.domain.LevelProgress
 import com.bharath.homeforge.domain.Split
 import com.bharath.homeforge.ui.theme.Plate
 
@@ -54,7 +52,7 @@ fun OnboardingScreen(onDone: (openSettings: Boolean, goal: Goal, program: Split,
     val experienceLabels = listOf("New to lifting", "Trained on and off", "1+ year consistent")
     var goal by remember { mutableStateOf(Goal.MUSCLE_GAIN) }
     var program by remember { mutableStateOf(Split.FULL_BODY) }
-    val daysLabels = listOf("2 to 3 days / week", "3 to 4 days / week", "5 to 6 days / week")
+    val daysLabels = listOf("2 to 3 days", "5 to 6 days")
 
     Surface(
         modifier = Modifier.fillMaxSize(),
@@ -93,7 +91,7 @@ fun OnboardingScreen(onDone: (openSettings: Boolean, goal: Goal, program: Split,
                         fontWeight = FontWeight.Black,
                     )
                     Text(
-                        "Smart workouts built around the plates you actually own.",
+                        "Workouts built around the plates you own.",
                         style = MaterialTheme.typography.bodyMedium,
                         color = MaterialTheme.colorScheme.onSurfaceVariant,
                     )
@@ -105,20 +103,20 @@ fun OnboardingScreen(onDone: (openSettings: Boolean, goal: Goal, program: Split,
                 Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
                     FeatureRow(
                         icon = Icons.Filled.FitnessCenter,
-                        title = "Loads You Can Really Build",
-                        body = "No imaginary numbers. Every suggested weight is mathematically calculated to match your available dumbbell and barbell plates.",
+                        title = "Weights you can really build",
+                        body = "Every suggested weight can be made from your own plates.",
                     )
                     HorizontalDivider(color = MaterialTheme.colorScheme.outline.copy(alpha = 0.25f))
                     FeatureRow(
                         icon = Icons.Filled.EditNote,
-                        title = "Adaptive Weight Progression",
-                        body = "Hit all target reps? The app smoothly suggests a heavier load next time. Struggle? It holds weight or suggests deloads.",
+                        title = "It adapts to you",
+                        body = "Hit every rep and the weight goes up. Struggle and it holds or eases off.",
                     )
                     HorizontalDivider(color = MaterialTheme.colorScheme.outline.copy(alpha = 0.25f))
                     FeatureRow(
                         icon = Icons.Filled.MonitorHeart,
-                        title = "100% Offline & Private",
-                        body = "Your data lives strictly on your phone with optional Health Connect sync and exportable backups.",
+                        title = "Private",
+                        body = "Your data stays on your phone. Health Connect is optional.",
                     )
                 }
             }
@@ -186,7 +184,7 @@ fun OnboardingScreen(onDone: (openSettings: Boolean, goal: Goal, program: Split,
             // Question 3: Primary Goal
             Plate(Modifier.fillMaxWidth(), cornerRadius = 16.dp) {
                 Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
-                    Text("Your primary fitness goal", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold)
+                    Text("What is your goal?", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold)
                     Row(
                         Modifier.horizontalScroll(rememberScrollState()),
                         horizontalArrangement = Arrangement.spacedBy(8.dp),
@@ -222,10 +220,10 @@ fun OnboardingScreen(onDone: (openSettings: Boolean, goal: Goal, program: Split,
                 shape = RoundedCornerShape(14.dp),
                 colors = ButtonDefaults.buttonColors(
                     containerColor = MaterialTheme.colorScheme.primary,
-                    contentColor = Color.White,
+                    contentColor = MaterialTheme.colorScheme.onPrimary,
                 ),
             ) {
-                Text("Customize My Plate Inventory", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold)
+                Text("Enter my plates", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold)
             }
 
             OutlinedButton(
@@ -235,7 +233,7 @@ fun OnboardingScreen(onDone: (openSettings: Boolean, goal: Goal, program: Split,
                     .height(48.dp),
                 shape = RoundedCornerShape(14.dp),
             ) {
-                Text("Start with Standard Plates", style = MaterialTheme.typography.titleSmall)
+                Text("Use standard plates for now", style = MaterialTheme.typography.titleSmall)
             }
         }
     }
