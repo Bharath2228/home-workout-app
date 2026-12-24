@@ -6,8 +6,7 @@ import com.bharath.homeforge.domain.MeasurementType
 class HealthSync(context: Context, private val dao: WorkoutDao) {
 
     val manager = HealthConnectManager(context)
-    private val prefs = context.getSharedPreferences("settings", Context.MODE_PRIVATE)
-    private val userPrefsRepo = UserPrefsRepository.get(context)
+    private val prefs = context.getSharedPreferences(PREFS, Context.MODE_PRIVATE)
 
     var enabled: Boolean
         get() = prefs.getBoolean(KEY_ENABLED, false)
@@ -33,7 +32,6 @@ class HealthSync(context: Context, private val dao: WorkoutDao) {
         manager.writeSessions(
             listOf(SessionWithSets(session, dao.setsForSession(sessionId))),
             bodyWeightKg,
-            userPrefsRepo.userPrefs.value.goal,
         )
         return true
     }
@@ -46,12 +44,17 @@ class HealthSync(context: Context, private val dao: WorkoutDao) {
     /** Re-sends every saved workout. Safe to repeat: records are keyed by a client id, so no duplicates. */
     suspend fun syncAll(): Int {
         val sessions = dao.allSessions().map { SessionWithSets(it, dao.setsForSession(it.id)) }
-        manager.writeSessions(sessions, bodyWeightKg, userPrefsRepo.userPrefs.value.goal)
+        manager.writeSessions(sessions, bodyWeightKg)
         return sessions.size
     }
 
-    private companion object {
-        const val KEY_ENABLED = "hc_sync"
-        const val KEY_BODY_WEIGHT = "body_weight_kg"
+    companion object {
+        private const val PREFS = "settings"
+        private const val KEY_ENABLED = "hc_sync"
+        private const val KEY_BODY_WEIGHT = "body_weight_kg"
+
+        /** The last weight saved in the app, or null if there is none. */
+        fun savedBodyWeight(context: Context): Double? =
+            context.getSharedPreferences(PREFS, Context.MODE_PRIVATE).getFloat(KEY_BODY_WEIGHT, 0f).takeIf { it > 0f }?.toDouble()
     }
 }

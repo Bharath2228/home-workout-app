@@ -16,11 +16,8 @@ class PlateLoaderAndWarmUpTest {
             LoadCalculator.achievableWeights(equipment, rig).forEach { target ->
                 val plates = PlateLoader.platesFor(equipment, rig, target)
                 assertNotNull("$rig $target", plates)
-                val total = when (rig) {
-                    Rig.BARBELL -> 2 * plates!!.sum()
-                    else -> plates!!.sum()
-                }
-                assertEquals("$rig $target", target, total, 1e-9)
+                // Both ends carry the same plates.
+                assertEquals("$rig $target", target, 2 * plates!!.sum(), 1e-9)
             }
         }
     }
@@ -28,7 +25,7 @@ class PlateLoaderAndWarmUpTest {
     @Test
     fun usesTheFewestPlates() {
         val plates = PlateLoader.platesFor(equipment, Rig.DUMBBELL_PAIR, 8.0)!!
-        assertEquals(3, plates.size)
+        assertEquals(listOf(2.5, 1.5), plates)
     }
 
     @Test
@@ -39,10 +36,10 @@ class PlateLoaderAndWarmUpTest {
     }
 
     @Test
-    fun describeNamesTheSide() {
-        assertTrue(PlateLoader.describe(equipment, Rig.BARBELL, 14.0)!!.startsWith("Per side"))
-        assertTrue(PlateLoader.describe(equipment, Rig.DUMBBELL_PAIR, 6.0)!!.startsWith("Both ends"))
-        assertEquals("Both ends: no plates", PlateLoader.describe(equipment, Rig.DUMBBELL_PAIR, 0.0))
+    fun describeSaysWhatGoesOnEachEnd() {
+        assertEquals("On each end: 5 + 2.5", PlateLoader.describe(equipment, Rig.BARBELL, 15.0))
+        assertEquals("On each end: 2.5", PlateLoader.describe(equipment, Rig.DUMBBELL_PAIR, 5.0))
+        assertEquals("No plates, just the rod", PlateLoader.describe(equipment, Rig.DUMBBELL_PAIR, 0.0))
     }
 
     private val squat = Exercise("Barbell back squat", Movement.SQUAT, Rig.BARBELL, 30.0)

@@ -27,6 +27,7 @@ import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import com.bharath.homeforge.domain.Exercise
+import com.bharath.homeforge.domain.ExerciseFactsLibrary
 import com.bharath.homeforge.domain.ExerciseFigures
 import com.bharath.homeforge.domain.FigureBounds
 import com.bharath.homeforge.domain.FigureRenderer
@@ -34,11 +35,9 @@ import com.bharath.homeforge.domain.Ink
 import com.bharath.homeforge.domain.InkRole
 import com.bharath.homeforge.domain.Vec
 
-private const val STEP_MS = 1300
-
 @Composable
-private fun rememberFigure(exercise: Exercise): FigureRenderer? =
-    remember(exercise) { ExerciseFigures.forExercise(exercise.name)?.let { FigureRenderer(it, exercise.movement) } }
+private fun rememberFigure(name: String): FigureRenderer? =
+    remember(name) { ExerciseFigures.forExercise(name)?.let { FigureRenderer(it, ExerciseFactsLibrary.forExercise(name)?.main.orEmpty().toSet()) } }
 
 @Composable
 private fun inkColors(): Map<InkRole, Color> {
@@ -55,20 +54,20 @@ private fun inkColors(): Map<InkRole, Color> {
 
 /** The exercise moving through its positions. Stands still if animations are turned off on the phone. */
 @Composable
-fun AnimatedExerciseFigure(exercise: Exercise, modifier: Modifier = Modifier) {
-    val figure = rememberFigure(exercise) ?: return
+fun AnimatedExerciseFigure(name: String, modifier: Modifier = Modifier) {
+    val figure = rememberFigure(name) ?: return
     val colors = inkColors()
-    val described = modifier.semantics { contentDescription = "Drawing of ${exercise.name}" }
+    val described = modifier.semantics { contentDescription = "Drawing of $name" }
     if (figure.isStill || !ValueAnimator.areAnimatorsEnabled()) {
         val ink = remember(figure) { figure.still() }
         Canvas(described) { drawFigure(ink, figure.bounds, colors) }
         return
     }
-    val steps = ExerciseFigures.forExercise(exercise.name)?.poses?.size ?: 1
+    val loopMillis = remember(name) { ExerciseFigures.forExercise(name)?.let { it.poses.size * it.stepMillis } ?: 1300 }
     val time by rememberInfiniteTransition(label = "exercise").animateFloat(
         initialValue = 0f,
         targetValue = 1f,
-        animationSpec = infiniteRepeatable(tween(steps * STEP_MS, easing = LinearEasing)),
+        animationSpec = infiniteRepeatable(tween(loopMillis, easing = LinearEasing)),
         label = "position",
     )
     Canvas(described) { drawFigure(figure.frame(time), figure.bounds, colors) }
@@ -77,7 +76,7 @@ fun AnimatedExerciseFigure(exercise: Exercise, modifier: Modifier = Modifier) {
 /** A small still picture for lists. The name is always next to it, so screen readers skip it. */
 @Composable
 fun ExerciseThumbnail(exercise: Exercise, modifier: Modifier = Modifier, size: Dp = 48.dp) {
-    val figure = rememberFigure(exercise)
+    val figure = rememberFigure(exercise.name)
     val colors = inkColors()
     Box(
         modifier

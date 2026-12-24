@@ -15,7 +15,6 @@ import androidx.health.connect.client.units.Energy
 import androidx.health.connect.client.units.Mass
 import com.bharath.homeforge.domain.CalorieEstimator
 import com.bharath.homeforge.domain.Exercise
-import com.bharath.homeforge.domain.Goal
 import com.bharath.homeforge.domain.ExerciseLibrary
 import com.bharath.homeforge.domain.Movement
 import com.bharath.homeforge.domain.Split
@@ -46,7 +45,7 @@ class HealthConnectManager(private val context: Context) {
             client().permissionController.getGrantedPermissions().containsAll(permissions)
 
     /** Writes each workout, plus an estimated calorie record when [bodyWeightKg] is known. */
-    suspend fun writeSessions(sessions: List<SessionWithSets>, bodyWeightKg: Double?, goal: Goal) {
+    suspend fun writeSessions(sessions: List<SessionWithSets>, bodyWeightKg: Double?) {
         if (sessions.isEmpty()) return
         // An ever-increasing version lets a re-sync overwrite the earlier record after an edit.
         val version = System.currentTimeMillis()
@@ -54,7 +53,7 @@ class HealthConnectManager(private val context: Context) {
         sessions.forEach { item ->
             val window = windowFor(item.session)
             records += sessionRecord(item, window, version)
-            if (bodyWeightKg != null) records += caloriesRecord(item, window, bodyWeightKg, goal, version)
+            if (bodyWeightKg != null) records += caloriesRecord(item, window, bodyWeightKg, version)
         }
         client().insertRecords(records)
     }
@@ -146,7 +145,6 @@ class HealthConnectManager(private val context: Context) {
         item: SessionWithSets,
         window: Window,
         bodyWeightKg: Double,
-        goal: Goal,
         version: Long,
     ): ActiveCaloriesBurnedRecord {
         val minutes = Duration.between(window.start, window.end).toMillis() / 60_000.0
@@ -155,7 +153,7 @@ class HealthConnectManager(private val context: Context) {
             startZoneOffset = window.startOffset,
             endTime = window.end,
             endZoneOffset = window.endOffset,
-            energy = Energy.kilocalories(CalorieEstimator.activeKcal(bodyWeightKg, minutes, goal)),
+            energy = Energy.kilocalories(CalorieEstimator.forWorkout(bodyWeightKg, minutes, item.sets.map { it.exerciseName })),
             metadata = Metadata(
                 clientRecordId = "homeforge-calories-${item.session.id}",
                 clientRecordVersion = version,
@@ -186,26 +184,32 @@ class HealthConnectManager(private val context: Context) {
         }
     }
 
-    private fun segmentType(exercise: Exercise): Int = when (exercise.movement) {
-        Movement.SQUAT -> ExerciseSegment.EXERCISE_SEGMENT_TYPE_SQUAT
-        Movement.HINGE -> ExerciseSegment.EXERCISE_SEGMENT_TYPE_DEADLIFT
-        Movement.LUNGE -> ExerciseSegment.EXERCISE_SEGMENT_TYPE_LUNGE
-        Movement.HORIZONTAL_PUSH ->
-            if (exercise.name.contains("push-up", ignoreCase = true)) {
-                ExerciseSegment.EXERCISE_SEGMENT_TYPE_OTHER_WORKOUT
-            } else {
-                ExerciseSegment.EXERCISE_SEGMENT_TYPE_BENCH_PRESS
-            }
-        Movement.VERTICAL_PUSH -> ExerciseSegment.EXERCISE_SEGMENT_TYPE_SHOULDER_PRESS
-        Movement.HORIZONTAL_PULL -> ExerciseSegment.EXERCISE_SEGMENT_TYPE_DUMBBELL_ROW
-        Movement.VERTICAL_PULL -> ExerciseSegment.EXERCISE_SEGMENT_TYPE_OTHER_WORKOUT
-        Movement.BICEP -> ExerciseSegment.EXERCISE_SEGMENT_TYPE_ARM_CURL
-        Movement.TRICEP -> ExerciseSegment.EXERCISE_SEGMENT_TYPE_WEIGHTLIFTING
-        Movement.SHOULDER_ISOLATION -> ExerciseSegment.EXERCISE_SEGMENT_TYPE_LATERAL_RAISE
-        Movement.CORE ->
-            if (exercise.timed) ExerciseSegment.EXERCISE_SEGMENT_TYPE_PLANK else ExerciseSegment.EXERCISE_SEGMENT_TYPE_OTHER_WORKOUT
-        Movement.CALF -> ExerciseSegment.EXERCISE_SEGMENT_TYPE_OTHER_WORKOUT
-        Movement.CONDITIONING -> ExerciseSegment.EXERCISE_SEGMENT_TYPE_OTHER_WORKOUT
+    private fun segmentType(exercise: Exercise): Int = when (exercise.name) {
+        "Barbell glute bridge", "Dumbbell glute bridge", "Glute bridge", "Single-leg glute bridge" -> ExerciseSegment.EXERCISE_SEGMENT_TYPE_HIP_THRUST
+        "Romanian deadlift", "Dumbbell Romanian deadlift", "Barbell deadlift", "Single-leg Romanian deadlift" -> ExerciseSegment.EXERCISE_SEGMENT_TYPE_DEADLIFT
+        "Barbell floor press", "Dumbbell floor press" -> ExerciseSegment.EXERCISE_SEGMENT_TYPE_BENCH_PRESS
+        "Barbell overhead press" -> ExerciseSegment.EXERCISE_SEGMENT_TYPE_BARBELL_SHOULDER_PRESS
+        "Dumbbell shoulder press", "Arnold press" -> ExerciseSegment.EXERCISE_SEGMENT_TYPE_SHOULDER_PRESS
+        "One-arm dumbbell row", "Dumbbell bent-over row" -> ExerciseSegment.EXERCISE_SEGMENT_TYPE_DUMBBELL_ROW
+        "Superman" -> ExerciseSegment.EXERCISE_SEGMENT_TYPE_BACK_EXTENSION
+        "Negative pull-up", "Chin-up", "Pull-up", "Wide-grip pull-up" -> ExerciseSegment.EXERCISE_SEGMENT_TYPE_PULL_UP
+        "Overhead triceps extension", "Lying triceps extension" -> ExerciseSegment.EXERCISE_SEGMENT_TYPE_DUMBBELL_TRICEPS_EXTENSION_TWO_ARM
+        "Lateral raise", "Single-arm lateral raise" -> ExerciseSegment.EXERCISE_SEGMENT_TYPE_DUMBBELL_LATERAL_RAISE
+        "Front raise" -> ExerciseSegment.EXERCISE_SEGMENT_TYPE_DUMBBELL_FRONT_RAISE
+        "Plank", "Side plank" -> ExerciseSegment.EXERCISE_SEGMENT_TYPE_PLANK
+        "Russian twist" -> ExerciseSegment.EXERCISE_SEGMENT_TYPE_UPPER_TWIST
+        "Leg raise" -> ExerciseSegment.EXERCISE_SEGMENT_TYPE_LEG_RAISE
+        "Crunch", "Weighted crunch", "Bicycle crunch", "Reverse crunch" -> ExerciseSegment.EXERCISE_SEGMENT_TYPE_CRUNCH
+        "Mountain climber" -> ExerciseSegment.EXERCISE_SEGMENT_TYPE_MOUNTAIN_CLIMBER
+        "Jumping jack" -> ExerciseSegment.EXERCISE_SEGMENT_TYPE_JUMPING_JACK
+        "Burpee" -> ExerciseSegment.EXERCISE_SEGMENT_TYPE_BURPEE
+        "Shadow boxing" -> ExerciseSegment.EXERCISE_SEGMENT_TYPE_PUNCH
+        else -> when (exercise.movement) {
+            Movement.SQUAT -> ExerciseSegment.EXERCISE_SEGMENT_TYPE_SQUAT
+            Movement.LUNGE -> ExerciseSegment.EXERCISE_SEGMENT_TYPE_LUNGE
+            Movement.BICEP -> if (exercise.rig != null) ExerciseSegment.EXERCISE_SEGMENT_TYPE_ARM_CURL else ExerciseSegment.EXERCISE_SEGMENT_TYPE_OTHER_WORKOUT
+            else -> if (exercise.rig != null) ExerciseSegment.EXERCISE_SEGMENT_TYPE_WEIGHTLIFTING else ExerciseSegment.EXERCISE_SEGMENT_TYPE_OTHER_WORKOUT
+        }
     }
 
     private fun summary(sets: List<LoggedSet>): String =

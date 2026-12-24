@@ -16,7 +16,7 @@ the phone, so it works offline.
 ### Your equipment
 - Enter your plates (weight and count, as the total you own). Add, remove or change them any time.
 - Every suggested weight is one you can really build. Three set-ups are handled: a single dumbbell, a pair of
-  dumbbells (both loaded the same) and a barbell (plates mirrored on both sides).
+  dumbbells (both loaded the same) and a barbell. Both ends of a rod always get the same plates.
 - A **visual Plate Calculator** shows an interactive barbell graphic with colour-coded stacked plates for any
   target weight. Tap the plate pill on any exercise card (in Routines or during a live workout) to open it and
   step the weight up or down to find the nearest buildable load.
@@ -44,10 +44,12 @@ the phone, so it works offline.
   toward your streak and level but don't move the plan forward.
 
 ### Exercises
-- 104 exercises across squat, hinge, lunge, push, horizontal pull, vertical (lat) pull, biceps, triceps,
+- 119 exercises across squat, hinge, lunge, push, horizontal pull, vertical (lat) pull, biceps, triceps,
   shoulders, core, calves and cardio, each a genuine beginner-to-advanced progression rather than an arbitrary list.
-- Step-by-step instructions, form cues and common mistakes for every exercise.
-- An animated drawing for every exercise, made in code, with the working part in green. 22 exercises also have photos,
+- Step-by-step instructions, form cues and common mistakes for every exercise and warm-up move.
+- Each exercise page lists the muscles it works most, the ones that help, and the calories 10 minutes of it burn.
+- One-sided exercises say "each side", and a side plank runs its timer once per side.
+- An animated drawing for every exercise and warm-up move, made in code, with the working muscles in green. 22 exercises also have photos,
   with credits (see below), and a button opens a video search for any exercise.
 
 ### Logging a workout
@@ -90,7 +92,8 @@ the phone, so it works offline.
 
 ### Health Connect (optional)
 - Sends each workout to Health Connect as a strength-training session, with the exercises and reps.
-- Adds an estimated calorie burn (from your body weight, workout length and training goal) and your body weight.
+- Adds an estimated calorie burn (from your body weight, workout length and the exercises you did, using the
+  [2024 Adult Compendium of Physical Activities](https://pacompendium.com/conditioning-exercise/)) and your body weight.
 - Deleting or editing a workout updates Health Connect. Needs a real phone with Health Connect.
 
 ### Everything else

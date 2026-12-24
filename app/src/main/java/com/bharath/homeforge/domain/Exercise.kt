@@ -31,12 +31,38 @@ data class Exercise(
     val level: Level = Level.BEGINNER,
     val prop: String? = null,
     val equipmentFree: Boolean = rig == null,
-)
+) {
+    /** One leg or arm works at a time, so the target is for each side. */
+    val eachSide: Boolean get() = name in ONE_SIDE_AT_A_TIME
+
+    private companion object {
+        val ONE_SIDE_AT_A_TIME = setOf(
+            "Assisted pistol squat", "Single-leg glute bridge", "Single-leg Romanian deadlift", "Donkey kick",
+            "Dumbbell reverse lunge", "Split squat", "Goblet reverse lunge", "Bodyweight reverse lunge", "Step-up",
+            "Dumbbell step-up", "Rear-foot elevated split squat", "Jumping lunge", "Lateral lunge", "Archer push-up",
+            "One-arm dumbbell row", "Towel curl", "Concentration curl", "Cross-body hammer curl", "Plank shoulder tap",
+            "Pike shoulder tap", "Single-arm lateral raise", "Russian twist", "Dead bug", "Side plank", "Bicycle crunch",
+            "Bird dog", "Single-leg calf raise",
+        )
+    }
+}
 
 object ExerciseLibrary {
 
     /** What a logged count means for this exercise: "sec" for holds, "reps" for everything else. */
     fun unitFor(name: String): String = if (all.find { it.name == name }?.timed == true) "sec" else "reps"
+
+    /**
+     * Total weight moved in a set. The logged weight is for one dumbbell of a pair, and reps are counted for one
+     * side when [Exercise.eachSide], so both are doubled where they apply.
+     */
+    fun liftedKg(name: String, weightKg: Double?, reps: Int): Double {
+        if (weightKg == null) return 0.0
+        val exercise = all.find { it.name == name } ?: return weightKg * reps
+        // The other dumbbell waits while one crosses over.
+        val dumbbells = if (exercise.rig == Rig.DUMBBELL_PAIR && name != "Cross-body hammer curl") 2 else 1
+        return weightKg * reps * dumbbells * if (exercise.eachSide) 2 else 1
+    }
 
     private const val MIN_POOL = 2
 
@@ -54,6 +80,7 @@ object ExerciseLibrary {
         Exercise("Wall sit", Movement.SQUAT, null, timed = true, level = B, prop = "a wall"),
         Exercise("Jump squat", Movement.SQUAT, null, level = I),
         Exercise("Assisted pistol squat", Movement.SQUAT, null, level = A, prop = "a sturdy chair or doorframe to hold"),
+        Exercise("Dumbbell sumo squat", Movement.SQUAT, Rig.SINGLE_DUMBBELL, 12.0, level = B),
 
         // Hinge
         Exercise("Romanian deadlift", Movement.HINGE, Rig.BARBELL, 30.0, level = I),
@@ -64,6 +91,8 @@ object ExerciseLibrary {
         Exercise("Good morning", Movement.HINGE, null, level = B),
         Exercise("Single-leg glute bridge", Movement.HINGE, null, level = I),
         Exercise("Single-leg Romanian deadlift", Movement.HINGE, null, level = A),
+        Exercise("Dumbbell glute bridge", Movement.HINGE, Rig.SINGLE_DUMBBELL, 12.0, level = B),
+        Exercise("Donkey kick", Movement.HINGE, null, level = B),
 
         // Lunge
         Exercise("Dumbbell reverse lunge", Movement.LUNGE, Rig.DUMBBELL_PAIR, 6.0, level = B),
@@ -73,6 +102,8 @@ object ExerciseLibrary {
         Exercise("Step-up", Movement.LUNGE, null, level = B, prop = "a sturdy chair or step"),
         Exercise("Rear-foot elevated split squat", Movement.LUNGE, null, level = I, prop = "a sturdy chair"),
         Exercise("Jumping lunge", Movement.LUNGE, null, level = A),
+        Exercise("Dumbbell step-up", Movement.LUNGE, Rig.DUMBBELL_PAIR, 5.0, level = I, prop = "a sturdy chair or step"),
+        Exercise("Lateral lunge", Movement.LUNGE, null, level = B),
 
         // Horizontal push
         Exercise("Dumbbell floor press", Movement.HORIZONTAL_PUSH, Rig.DUMBBELL_PAIR, 8.0, level = B),
@@ -92,16 +123,17 @@ object ExerciseLibrary {
         Exercise("Hands-elevated pike push-up", Movement.VERTICAL_PUSH, null, level = B, prop = "a sturdy chair"),
         Exercise("Pike hold", Movement.VERTICAL_PUSH, null, timed = true, level = B),
         Exercise("Feet-elevated pike push-up", Movement.VERTICAL_PUSH, null, level = A, prop = "a sturdy chair"),
+        Exercise("Arnold press", Movement.VERTICAL_PUSH, Rig.DUMBBELL_PAIR, 5.0, level = I),
 
         // Horizontal pull
         Exercise("Barbell bent-over row", Movement.HORIZONTAL_PULL, Rig.BARBELL, 30.0, level = I),
         Exercise("One-arm dumbbell row", Movement.HORIZONTAL_PULL, Rig.SINGLE_DUMBBELL, 12.0, level = B, prop = "a sturdy chair"),
         Exercise("Dumbbell bent-over row", Movement.HORIZONTAL_PULL, Rig.DUMBBELL_PAIR, 8.0, level = B),
-        Exercise("Barbell upright row", Movement.HORIZONTAL_PULL, Rig.BARBELL, 15.0, level = I),
         Exercise("Superman", Movement.HORIZONTAL_PULL, null, level = B),
         Exercise("Reverse snow angel", Movement.HORIZONTAL_PULL, null, level = B),
         Exercise("Table inverted row", Movement.HORIZONTAL_PULL, null, level = I, prop = "a very sturdy table"),
         Exercise("Feet-elevated inverted row", Movement.HORIZONTAL_PULL, null, level = A, prop = "a very sturdy table and a chair"),
+        Exercise("Prone Y raise", Movement.HORIZONTAL_PULL, null, level = B),
 
         // Vertical pull (lats). Real vertical pulling needs an overhead bar, so the equipment-free
         // beginner steps are holds and partial reps, not full reps — that's a genuine beginner
@@ -114,6 +146,7 @@ object ExerciseLibrary {
         Exercise("Chin-up", Movement.VERTICAL_PULL, null, level = I, prop = "a pull-up bar"),
         Exercise("Pull-up", Movement.VERTICAL_PULL, null, level = A, prop = "a pull-up bar"),
         Exercise("Wide-grip pull-up", Movement.VERTICAL_PULL, null, level = A, prop = "a pull-up bar"),
+        Exercise("Prone lat pulldown", Movement.VERTICAL_PULL, null, level = B),
 
         // Biceps
         Exercise("Dumbbell curl", Movement.BICEP, Rig.DUMBBELL_PAIR, 5.0, level = B),
@@ -124,6 +157,7 @@ object ExerciseLibrary {
         Exercise("Concentration curl", Movement.BICEP, Rig.SINGLE_DUMBBELL, 5.0, level = I),
         Exercise("Cross-body hammer curl", Movement.BICEP, Rig.DUMBBELL_PAIR, 5.0, level = I),
         Exercise("Zottman curl", Movement.BICEP, Rig.DUMBBELL_PAIR, 4.0, level = A),
+        Exercise("Reverse curl", Movement.BICEP, Rig.BARBELL, 10.0, level = I),
 
         // Triceps
         Exercise("Overhead triceps extension", Movement.TRICEP, Rig.SINGLE_DUMBBELL, 8.0, level = B),
@@ -133,6 +167,7 @@ object ExerciseLibrary {
         Exercise("Close-grip incline push-up", Movement.TRICEP, null, level = B, prop = "a sturdy table or counter"),
         Exercise("Table triceps extension", Movement.TRICEP, null, level = I, prop = "a very sturdy table"),
         Exercise("Feet-elevated chair dip", Movement.TRICEP, null, level = A, prop = "two sturdy chairs"),
+        Exercise("Lying triceps extension", Movement.TRICEP, Rig.DUMBBELL_PAIR, 4.0, level = I),
 
         // Shoulder isolation
         Exercise("Lateral raise", Movement.SHOULDER_ISOLATION, Rig.DUMBBELL_PAIR, 3.0, level = B),
@@ -143,6 +178,8 @@ object ExerciseLibrary {
         Exercise("Pike shoulder tap", Movement.SHOULDER_ISOLATION, null, level = I),
         Exercise("Single-arm lateral raise", Movement.SHOULDER_ISOLATION, Rig.SINGLE_DUMBBELL, 3.0, level = I),
         Exercise("Wall handstand hold", Movement.SHOULDER_ISOLATION, null, timed = true, level = A, prop = "a wall"),
+        Exercise("Barbell upright row", Movement.SHOULDER_ISOLATION, Rig.BARBELL, 10.0, level = I),
+        Exercise("Dumbbell shrug", Movement.SHOULDER_ISOLATION, Rig.DUMBBELL_PAIR, 10.0, level = I),
 
         // Core
         Exercise("Plank", Movement.CORE, null, timed = true, level = B),
@@ -159,6 +196,8 @@ object ExerciseLibrary {
         Exercise("Flutter kicks", Movement.CORE, null, timed = true, level = I),
         Exercise("V-up", Movement.CORE, null, level = A),
         Exercise("Hollow hold", Movement.CORE, null, timed = true, level = A),
+        Exercise("Reverse crunch", Movement.CORE, null, level = B),
+        Exercise("Bear hold", Movement.CORE, null, timed = true, level = I),
 
         // Calves
         Exercise("Dumbbell calf raise", Movement.CALF, Rig.DUMBBELL_PAIR, 8.0, level = B),
@@ -177,6 +216,8 @@ object ExerciseLibrary {
         Exercise("Squat thrust", Movement.CONDITIONING, null, timed = true, level = I),
         Exercise("Burpee", Movement.CONDITIONING, null, timed = true, level = A),
         Exercise("High knees", Movement.CONDITIONING, null, timed = true, level = A),
+        Exercise("Inchworm", Movement.CONDITIONING, null, timed = true, level = B),
+        Exercise("Butt kicks", Movement.CONDITIONING, null, timed = true, level = I),
     )
 
     fun forMovement(movement: Movement): List<Exercise> = all.filter { it.movement == movement }

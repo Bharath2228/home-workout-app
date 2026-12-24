@@ -294,8 +294,8 @@ private fun CountdownBar(workout: WorkoutDraft, vm: LogViewModel) {
             Column(Modifier.weight(1f)) {
                 Text(
                     when {
-                        working && vm.workPreparing -> "Get ready"
-                        working -> "Go"
+                        working && vm.workPreparing -> if (vm.workSide == 2) "Switch sides" else "Get ready"
+                        working -> if (vm.workSide > 0) "Go, side ${vm.workSide} of 2" else "Go"
                         paused -> "Rest, paused"
                         else -> "Rest"
                     },

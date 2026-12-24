@@ -155,7 +155,7 @@ fun DayChips(program: Split, selectedTab: Int, nextDay: Int, onSelect: (Int) -> 
 
 /** Such as "3 × 8-10 reps". */
 fun targetText(item: PlannedExercise): String =
-    "${item.sets} × ${rangeText(item.reps.first, item.reps.last)} ${if (item.exercise.timed) "sec" else "reps"}"
+    "${item.sets} × ${rangeText(item.reps.first, item.reps.last)} ${if (item.exercise.timed) "sec" else "reps"}${if (item.exercise.eachSide) " each side" else ""}"
 
 fun rangeText(first: Int, last: Int): String = if (first == last) "$first" else "$first-$last"
 

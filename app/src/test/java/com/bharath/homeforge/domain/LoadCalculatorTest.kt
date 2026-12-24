@@ -38,16 +38,16 @@ class LoadCalculatorTest {
     }
 
     @Test
-    fun dumbbellPair_allowsFineSteps() {
+    fun dumbbells_alwaysBalance() {
         val weights = LoadCalculator.achievableWeights(equipment, Rig.DUMBBELL_PAIR)
-        assertTrue(weights.contains(1.0))
-        assertTrue(weights.contains(2.5))
-        assertTrue(weights.contains(3.5))
+        assertTrue(weights.containsAll(listOf(2.0, 3.0, 5.0, 7.0, 8.0, 10.0)))
+        // A single 5 kg and 2.5 kg plate can't be the same on both ends.
+        assertTrue(weights.none { it == 1.0 || it == 7.5 })
     }
 
     @Test
     fun snap_picksNearestAchievable() {
-        assertEquals(7.5, LoadCalculator.snap(equipment, Rig.DUMBBELL_PAIR, 7.4), 1e-9)
+        assertEquals(7.0, LoadCalculator.snap(equipment, Rig.DUMBBELL_PAIR, 7.4), 1e-9)
     }
 
     @Test
@@ -57,7 +57,7 @@ class LoadCalculatorTest {
 
     @Test
     fun nextUp_returnsNextStep() {
-        assertEquals(1.0, LoadCalculator.nextUp(equipment, Rig.DUMBBELL_PAIR, 0.0)!!, 1e-9)
+        assertEquals(2.0, LoadCalculator.nextUp(equipment, Rig.DUMBBELL_PAIR, 0.0)!!, 1e-9)
     }
 
     @Test

@@ -31,7 +31,7 @@ object ExerciseGuides {
                 "Breathe in and brace your core, then sit back and down until your thighs are at least parallel to the floor.",
                 "Drive up through your whole foot, keeping your chest up, and breathe out near the top.",
             ),
-            cues = listOf("Brace like you are about to be punched.", "Push your knees out over your toes.", "Keep the bar over the middle of your foot."),
+            cues = listOf("Brace like you are about to be punched.", "Push your knees out over your toes.", "Keep the bar over the middle of your foot.", "Without a squat rack, only use a weight you can safely lift onto your back and put down again."),
             mistakes = listOf("Letting your chest fall forward.", "Knees collapsing inward.", "Lifting your hips before your shoulders on the way up."),
         ),
         "Barbell front squat" to guide(
@@ -41,7 +41,7 @@ object ExerciseGuides {
                 "Sit straight down between your hips, keeping your elbows up.",
                 "Stand up by driving through your feet, keeping the bar close to your neck.",
             ),
-            cues = listOf("Elbows high the whole time.", "Torso upright.", "Use a lighter weight than your back squat."),
+            cues = listOf("Elbows high the whole time.", "Torso upright.", "If your wrists feel tight, cross your arms over the bar as in the picture.", "Use a lighter weight than your back squat."),
             mistakes = listOf("Elbows dropping, so the bar rolls forward.", "Leaning forward.", "Bar sitting on your wrists instead of your shoulders."),
         ),
         "Dumbbell squat" to guide(
@@ -82,18 +82,18 @@ object ExerciseGuides {
                 "Push the floor away and stand up with the bar close to your body, then lock out your hips.",
                 "Lower the bar the same way, hips back first, and set it down under control.",
             ),
-            cues = listOf("Back flat, chest up.", "Bar stays in contact with your legs.", "Push the floor away instead of yanking."),
+            cues = listOf("Back flat, chest up.", "Bar stays in contact with your legs.", "Push the floor away instead of yanking.", "Small plates put the bar very low. Rest them on something solid if you can't reach it with a flat back."),
             mistakes = listOf("Rounding your lower back.", "Starting with the bar too far from your shins.", "Jerking the bar off the floor."),
         ),
         "Barbell glute bridge" to guide(
             steps = listOf(
-                "Sit on the floor with your upper back against a low, stable support such as a sofa, and roll the bar over your hips.",
-                "Plant your feet flat, hip width apart, knees bent.",
-                "Drive through your heels and lift your hips until your body forms a straight line from shoulders to knees.",
+                "Sit on the floor with your legs out and roll the loaded bar over your legs until it sits in the crease of your hips. Put a folded towel under it.",
+                "Lie back, bend your knees and plant your feet flat, hip width apart. Hold the bar in place with both hands.",
+                "Press through your heels and lift your hips until your body forms a straight line from shoulders to knees.",
                 "Squeeze your glutes at the top, then lower with control.",
             ),
             cues = listOf("Chin tucked, ribs down.", "Push through your heels.", "Pause and squeeze at the top."),
-            mistakes = listOf("Arching your lower back at the top.", "Pushing through your toes.", "Using a bar that rolls or is not padded."),
+            mistakes = listOf("Arching your lower back at the top.", "Pushing through your toes.", "Letting the bar roll toward your stomach."),
         ),
         "Dumbbell reverse lunge" to guide(
             steps = listOf(
@@ -107,7 +107,7 @@ object ExerciseGuides {
         ),
         "Split squat" to guide(
             steps = listOf(
-                "Hold a dumbbell in each hand. Stand in a staggered stance with one foot forward and the back foot resting on a bench or sturdy chair behind you.",
+                "Hold a dumbbell in each hand. Stand in a staggered stance with one foot forward and the back foot resting on a sturdy chair behind you.",
                 "Lower your back knee toward the floor, keeping your torso upright.",
                 "Stop when your front thigh is about parallel to the floor.",
                 "Drive through your front foot to stand. Finish all reps, then switch legs.",
@@ -149,7 +149,7 @@ object ExerciseGuides {
                 "Lower your chest toward the floor, elbows at about 45 degrees from your body.",
                 "Stop just above the floor, then press back up until your arms are straight.",
             ),
-            cues = listOf("Tighten your glutes and core.", "Look at a spot just ahead of your hands.", "Make it easier by lifting your hips less and kneeling."),
+            cues = listOf("Tighten your glutes and core.", "Look at a spot just ahead of your hands.", "To make it easier, drop to your knees or put your hands on a table."),
             mistakes = listOf("Sagging hips.", "Elbows flaring straight out.", "Only moving halfway down."),
         ),
         "Close-grip push-up" to guide(
@@ -168,7 +168,7 @@ object ExerciseGuides {
                 "Press the bar straight up, moving your head slightly back, then forward again once the bar passes your forehead.",
                 "Finish with the bar over the middle of your feet and your arms straight, then lower to your shoulders.",
             ),
-            cues = listOf("Squeeze your glutes to protect your back.", "Bar travels in a straight line.", "Ribs down, do not lean back."),
+            cues = listOf("Squeeze your glutes to protect your back.", "Bar travels in a straight line.", "Ribs down, do not lean back.", "The picture shows it sitting. Standing works the same way."),
             mistakes = listOf("Leaning back and arching your lower back.", "Pressing the bar out in front of you.", "Flaring your ribs."),
         ),
         "Dumbbell shoulder press" to guide(
@@ -177,7 +177,7 @@ object ExerciseGuides {
                 "Brace your core and press both dumbbells up until your arms are straight above your shoulders.",
                 "Lower them back to shoulder height under control.",
             ),
-            cues = listOf("Wrists over elbows.", "Core tight.", "Dumbbells move slightly inward at the top."),
+            cues = listOf("Wrists over elbows.", "Core tight.", "Dumbbells move slightly inward at the top.", "Sit on a sturdy chair, as in the picture, or stand."),
             mistakes = listOf("Arching your back.", "Letting the dumbbells drift forward.", "Shrugging your shoulders to your ears."),
         ),
         "Pike push-up" to guide(
@@ -201,7 +201,7 @@ object ExerciseGuides {
         ),
         "One-arm dumbbell row" to guide(
             steps = listOf(
-                "Place one hand and the same-side knee on a bench or sturdy chair, back flat, holding a dumbbell in your free hand.",
+                "Lean forward with one hand flat on a sturdy chair and your back flat, holding a dumbbell in your free hand. On a wide bench you can rest your knee on it too.",
                 "Let the dumbbell hang with your arm straight.",
                 "Pull the dumbbell toward your hip, keeping your elbow close to your body.",
                 "Lower slowly and finish all reps before switching sides.",
@@ -306,7 +306,7 @@ object ExerciseGuides {
                 "Lift your feet slightly off the floor, or keep them down to make it easier.",
                 "Rotate your torso to one side, then the other, tapping the dumbbell near the floor on each side.",
             ),
-            cues = listOf("Turn from your ribs, not just your arms.", "Chest tall.", "Move under control."),
+            cues = listOf("Turn from your ribs, not just your arms.", "Chest tall.", "Move under control.", "Left and right together count as one rep."),
             mistakes = listOf("Rounding your back.", "Swinging the weight with only your arms.", "Rushing the reps."),
         ),
         "Dead bug" to guide(
@@ -357,7 +357,7 @@ object ExerciseGuides {
         ),
         "Barbell rollout" to guide(
             steps = listOf(
-                "Kneel on a mat with the loaded bar on the floor in front of you and grip it with both hands.",
+                "Load the bar with round plates that can roll. Kneel on a mat with the bar on the floor in front of you and grip it with both hands.",
                 "Brace your abs and slowly roll the bar forward, extending your body as far as you can control.",
                 "Pull the bar back toward your knees using your abs.",
             ),
@@ -403,7 +403,7 @@ object ExerciseGuides {
         ),
         "Wall sit" to guide(
             steps = listOf(
-                "Stand with your back against a wall and walk your feet forward about two feet.",
+                "Stand with your back against a wall and walk your feet forward about 60 cm.",
                 "Slide down until your thighs are parallel to the floor and your knees are over your ankles.",
                 "Hold the position for the target time, breathing steadily.",
             ),
@@ -428,6 +428,15 @@ object ExerciseGuides {
             ),
             cues = listOf("Use less help from your hand over time.", "Keep your standing knee in line with your toes.", "Slow and controlled."),
             mistakes = listOf("Dropping quickly into the bottom.", "Your heel lifting.", "Pulling hard with your arm."),
+        ),
+        "Dumbbell sumo squat" to guide(
+            steps = listOf(
+                "Stand with your feet much wider than your shoulders, toes turned out. Hold one dumbbell upright between your legs with both hands under the top plate.",
+                "Bend your knees out over your toes and lower straight down until your thighs are about parallel to the floor.",
+                "Press through your heels and squeeze your glutes to stand.",
+            ),
+            cues = listOf("Knees follow your toes.", "Chest tall, arms hanging long.", "Lower slowly."),
+            mistakes = listOf("Knees falling inward.", "Leaning forward so it becomes a deadlift.", "Lifting your heels."),
         ),
         "Glute bridge" to guide(
             steps = listOf(
@@ -466,6 +475,24 @@ object ExerciseGuides {
             cues = listOf("Think of a see-saw.", "Hips stay square.", "Hold a wall lightly if you wobble."),
             mistakes = listOf("Rounding your back.", "Opening your hips toward the ceiling.", "Locking your standing knee."),
         ),
+        "Dumbbell glute bridge" to guide(
+            steps = listOf(
+                "Lie on your back with your knees bent and feet flat, hip width apart. Rest a dumbbell across your hips and hold it with both hands.",
+                "Press through your heels and lift your hips until your body forms a straight line from shoulders to knees.",
+                "Squeeze your glutes for a second, then lower with control.",
+            ),
+            cues = listOf("Put a folded towel under the dumbbell.", "Ribs down.", "Pause at the top."),
+            mistakes = listOf("Arching your lower back.", "Pushing through your toes.", "Letting the dumbbell roll."),
+        ),
+        "Donkey kick" to guide(
+            steps = listOf(
+                "Start on your hands and knees, hands under your shoulders and knees under your hips.",
+                "Keeping your knee bent, lift one leg behind you until your thigh is in line with your back and your foot points at the ceiling.",
+                "Squeeze your glute, then lower your knee without resting it. Finish all reps, then switch legs.",
+            ),
+            cues = listOf("Push the ceiling away with your heel.", "Keep your back still.", "Tighten your stomach."),
+            mistakes = listOf("Arching your lower back to lift higher.", "Swinging your leg.", "Opening your hip to the side."),
+        ),
         "Bodyweight reverse lunge" to guide(
             steps = listOf(
                 "Stand tall with your hands on your hips.",
@@ -502,6 +529,24 @@ object ExerciseGuides {
             ),
             cues = listOf("Land softly.", "Chest tall.", "Stop if your landing gets sloppy."),
             mistakes = listOf("Landing hard on straight legs.", "Knees caving in.", "Leaning forward."),
+        ),
+        "Dumbbell step-up" to guide(
+            steps = listOf(
+                "Stand in front of a sturdy chair or step with a dumbbell in each hand at your sides.",
+                "Place one whole foot on it and press through that heel to stand up fully.",
+                "Lower back down with control. Finish all reps, then switch legs.",
+            ),
+            cues = listOf("Drive with the front leg, not the back foot.", "Stand tall at the top.", "Start lighter than for a lunge, as balance is harder."),
+            mistakes = listOf("Pushing off the floor with your back foot.", "Using a chair that can tip or slide.", "Letting your knee cave in."),
+        ),
+        "Lateral lunge" to guide(
+            steps = listOf(
+                "Stand tall with your feet together and your hands in front of your chest.",
+                "Take a big step to one side and bend that knee, pushing your hips back. Keep the other leg straight.",
+                "Push off the bent leg to return to the start, then repeat on the other side.",
+            ),
+            cues = listOf("Both feet stay flat on the floor.", "Knee in line with your toes.", "Chest up, hips back."),
+            mistakes = listOf("Bending both knees.", "Letting your knee fall inward.", "Rounding your back."),
         ),
         "Incline push-up" to guide(
             steps = listOf(
@@ -564,7 +609,7 @@ object ExerciseGuides {
                 "Breathe steadily for the target time.",
             ),
             cues = listOf("Push the floor away.", "Hips high.", "Relax your neck."),
-            mistakes = listOf("Holding your breath.", "Letting your shoulders sag toward your ears.", "Bending your elbows."),
+            mistakes = listOf("Holding your breath.", "Sinking into your shoulders instead of pushing the floor away.", "Bending your elbows."),
         ),
         "Feet-elevated pike push-up" to guide(
             steps = listOf(
@@ -575,13 +620,23 @@ object ExerciseGuides {
             cues = listOf("The more upright your body, the more it trains your shoulders.", "Elbows at about 45 degrees.", "Move slowly."),
             mistakes = listOf("Flaring your elbows.", "Dropping your hips.", "Hitting your head on the floor."),
         ),
+        "Arnold press" to guide(
+            steps = listOf(
+                "Hold a dumbbell in each hand in front of your shoulders with your elbows down and your palms facing you.",
+                "Open your elbows out to the sides while turning your palms forward.",
+                "Without stopping, press up until your arms are straight above your shoulders.",
+                "Reverse the same path back to the start.",
+            ),
+            cues = listOf("One smooth movement, not three.", "Core tight.", "Use a little less weight than for a shoulder press."),
+            mistakes = listOf("Arching your back.", "Pressing before your palms have turned.", "Rushing the way down."),
+        ),
         "Superman" to guide(
             steps = listOf(
                 "Lie face down with your arms stretched out in front of you and your legs straight.",
                 "Lift your arms, chest and legs a few centimetres off the floor at the same time.",
                 "Hold for a second, squeezing your back and glutes, then lower slowly.",
             ),
-            cues = listOf("Look at the floor, neck neutral.", "Squeeze your glutes.", "Lift only as high as is comfortable."),
+            cues = listOf("Look at the floor, neck neutral.", "This mostly trains your lower back and glutes, not your upper back.", "Squeeze your glutes.", "Lift only as high as is comfortable."),
             mistakes = listOf("Craning your neck up.", "Swinging with momentum.", "Lifting too high and straining your lower back."),
         ),
         "Reverse snow angel" to guide(
@@ -611,6 +666,15 @@ object ExerciseGuides {
             ),
             cues = listOf("Tight core and glutes.", "Squeeze your shoulder blades.", "Control the lowering."),
             mistakes = listOf("Using furniture that can move.", "Sagging hips.", "Jerking your body up."),
+        ),
+        "Prone Y raise" to guide(
+            steps = listOf(
+                "Lie face down with your arms stretched overhead in a Y shape, thumbs pointing at the ceiling.",
+                "Lift your arms off the floor by pulling your shoulder blades down and together. Your legs stay on the floor.",
+                "Hold for a second, then lower slowly.",
+            ),
+            cues = listOf("Look at the floor.", "Lift from your shoulder blades, not your lower back.", "Small and slow."),
+            mistakes = listOf("Shrugging toward your ears.", "Bending your elbows.", "Lifting your chest high."),
         ),
         "Towel curl" to guide(
             steps = listOf(
@@ -665,6 +729,15 @@ object ExerciseGuides {
             ),
             cues = listOf("Elbows point straight back.", "Keep your hips close to the chair.", "Stop if your shoulders feel pinched."),
             mistakes = listOf("Using chairs that can slide.", "Flaring your elbows.", "Going too deep."),
+        ),
+        "Lying triceps extension" to guide(
+            steps = listOf(
+                "Lie on your back with your knees bent, a dumbbell in each hand above your shoulders, palms facing each other.",
+                "Keeping your upper arms still, bend your elbows to lower the dumbbells beside your ears.",
+                "Straighten your arms to press them back up.",
+            ),
+            cues = listOf("Only your elbows move.", "Elbows point at the ceiling.", "Lower slowly near your head."),
+            mistakes = listOf("Letting your elbows drift apart.", "Using a weight you can't control over your face.", "Turning it into a press."),
         ),
         "Plank shoulder tap" to guide(
             steps = listOf(
@@ -738,6 +811,24 @@ object ExerciseGuides {
             cues = listOf("Lower back stays on the floor.", "Raise your legs higher to make it easier.", "Keep your ribs pulled down."),
             mistakes = listOf("Letting your lower back arch.", "Holding your breath.", "Lifting your head and straining your neck."),
         ),
+        "Reverse crunch" to guide(
+            steps = listOf(
+                "Lie on your back with your arms by your sides, knees above your hips and bent at 90 degrees.",
+                "Curl your hips off the floor and bring your knees toward your chest.",
+                "Lower your hips slowly until your knees are above them again.",
+            ),
+            cues = listOf("Lift with your lower abs, not a swing.", "Press your arms into the floor for balance.", "A small lift is enough."),
+            mistakes = listOf("Swinging your legs.", "Dropping your hips.", "Letting your lower back arch at the bottom."),
+        ),
+        "Bear hold" to guide(
+            steps = listOf(
+                "Start on your hands and knees, hands under your shoulders, toes tucked under.",
+                "Lift your knees about 5 cm off the floor.",
+                "Hold with a flat back for the target time, breathing steadily.",
+            ),
+            cues = listOf("Push the floor away.", "Tighten your stomach.", "Knees stay low."),
+            mistakes = listOf("Lifting your hips high.", "Rounding or sagging your back.", "Holding your breath."),
+        ),
         "Single-leg calf raise" to guide(
             steps = listOf(
                 "Stand on one foot, holding a wall or chair for balance.",
@@ -786,16 +877,16 @@ object ExerciseGuides {
         "Dead hang" to guide(
             steps = listOf(
                 "Grip a pull-up bar with both hands, a little wider than your shoulders.",
-                "Let your whole body hang straight down, shoulders relaxed away from your ears.",
+                "Let your whole body hang straight down, with your shoulders gently pulled down away from your ears.",
                 "Hold the position for the target time, breathing steadily.",
             ),
-            cues = listOf("Let your shoulders stretch down, not shrugged up.", "Keep your core gently braced so you don't swing.", "Breathe normally, don't hold your breath."),
-            mistakes = listOf("Shrugging your shoulders up to your ears.", "Swinging your body for momentum.", "Letting go before the target time out of grip fatigue instead of building it up over sessions."),
+            cues = listOf("Keep a little tension in your shoulders, don't just sag.", "Keep your core gently braced so you don't swing.", "Breathe normally, don't hold your breath."),
+            mistakes = listOf("Shrugging your shoulders up to your ears.", "Swinging your body for momentum.", "Dropping off the bar. Step down onto a chair or the floor instead."),
         ),
         "Scapular pull-up" to guide(
             steps = listOf(
                 "Grip a pull-up bar with both hands, a little wider than your shoulders, and hang with straight arms.",
-                "Without bending your elbows, pull your shoulder blades down and together, lifting your body an inch or two.",
+                "Without bending your elbows, pull your shoulder blades down and together, lifting your body a few centimetres.",
                 "Lower back down under control until your shoulder blades are relaxed again, then repeat.",
             ),
             cues = listOf("Arms stay straight the whole time.", "Think 'shoulders down and back', not 'pull with your arms'.", "Small, controlled movement, not a big pull."),
@@ -813,7 +904,7 @@ object ExerciseGuides {
         "Chin-up" to guide(
             steps = listOf(
                 "Grip a pull-up bar with an underhand grip, hands shoulder width apart.",
-                "Pull your chest up toward the bar, leading with your chest rather than your chin.",
+                "Pull until your chin is above the bar, leading with your chest.",
                 "Lower yourself back down under control until your arms are fully straight, then repeat.",
             ),
             cues = listOf("Lead with your chest, not your chin.", "Pull your elbows down and back.", "Full lockout at the bottom between reps."),
@@ -836,6 +927,15 @@ object ExerciseGuides {
             ),
             cues = listOf("Think elbows to ribs.", "Keep your core braced so your legs don't swing.", "Full lockout at the bottom between reps."),
             mistakes = listOf("Gripping so wide your range of motion shrinks.", "Swinging for momentum.", "Only lowering halfway before the next rep."),
+        ),
+        "Prone lat pulldown" to guide(
+            steps = listOf(
+                "Lie face down with your arms stretched overhead, and lift your arms and chest slightly off the floor.",
+                "Pull your elbows down toward your ribs, as if pulling a bar to your chest.",
+                "Squeeze for a second, then stretch your arms overhead again without touching the floor.",
+            ),
+            cues = listOf("Imagine pulling against something heavy.", "Elbows toward your back pockets.", "Neck stays neutral."),
+            mistakes = listOf("Letting your arms rest on the floor.", "Rushing the reps.", "Craning your neck up."),
         ),
         "Hammer curl" to guide(
             steps = listOf(
@@ -874,6 +974,15 @@ object ExerciseGuides {
             cues = listOf("Curl up normally, lower with palms turned down.", "The slow, reversed lowering is the whole point.", "Keep your elbows pinned at your sides throughout."),
             mistakes = listOf("Rushing the reversed lowering instead of controlling it.", "Forgetting to rotate your wrists at the top.", "Using a weight too heavy to control the turned-down lowering."),
         ),
+        "Reverse curl" to guide(
+            steps = listOf(
+                "Stand holding the bar with an overhand grip, palms facing your thighs, hands shoulder width apart.",
+                "Curl the bar up toward your shoulders without moving your elbows.",
+                "Lower slowly until your arms are straight.",
+            ),
+            cues = listOf("Keep your wrists straight.", "Elbows at your sides.", "Use less weight than for a normal curl."),
+            mistakes = listOf("Letting your wrists bend back.", "Swinging your body.", "Dropping the bar quickly."),
+        ),
         "Front raise" to guide(
             steps = listOf(
                 "Hold a dumbbell in each hand in front of your thighs, palms facing your body.",
@@ -891,6 +1000,15 @@ object ExerciseGuides {
             ),
             cues = listOf("Lead with your elbow, not your hand.", "Stop at shoulder height.", "Keep your torso still, no leaning away from the weight."),
             mistakes = listOf("Leaning your body to swing the weight up.", "Shrugging your shoulder toward your ear.", "Raising above shoulder height."),
+        ),
+        "Dumbbell shrug" to guide(
+            steps = listOf(
+                "Stand tall with a dumbbell in each hand at your sides, arms straight.",
+                "Lift your shoulders straight up toward your ears.",
+                "Hold for a second, then lower slowly.",
+            ),
+            cues = listOf("Arms stay long and loose.", "Straight up and down.", "Pause at the top."),
+            mistakes = listOf("Rolling your shoulders.", "Bending your elbows.", "Pushing your head forward."),
         ),
         "Wall handstand hold" to guide(
             steps = listOf(
@@ -915,7 +1033,7 @@ object ExerciseGuides {
         ),
         "Leg swings" to guide(
             steps = listOf(
-                "Hold a wall or chair for balance and stand on one leg.",
+                "Stand next to a wall or chair, hold it with one hand and stand on one leg.",
                 "Swing the other leg forward and back in a controlled arc, like a pendulum.",
                 "Finish all reps, then face the other way and switch legs.",
             ),
@@ -950,15 +1068,6 @@ object ExerciseGuides {
             cues = listOf("Make the circle as big as you can.", "Keep your arms loose, not swinging.", "Breathe normally throughout."),
             mistakes = listOf("Small, lazy circles that don't open the joint.", "Hunching your neck forward.", "Rushing through both directions."),
         ),
-        "Reverse snow angel" to guide(
-            steps = listOf(
-                "Lie face down, or hinge forward from standing, with your arms by your sides, palms down.",
-                "Sweep your arms out and up toward overhead, squeezing your shoulder blades together.",
-                "Reverse the path back down with control and repeat.",
-            ),
-            cues = listOf("Lead with your thumbs turning up as you lift.", "Squeeze your shoulder blades at the top.", "Keep the movement slow on the way down."),
-            mistakes = listOf("Shrugging your shoulders up toward your ears.", "Using momentum instead of control.", "Arching your lower back to gain range."),
-        ),
         "Step jack" to guide(
             steps = listOf(
                 "Stand tall with your feet together and arms at your sides.",
@@ -974,7 +1083,7 @@ object ExerciseGuides {
                 "Stand with one foot slightly in front, knees soft and fists by your chin.",
                 "Punch straight out with one hand, turning your hips into it.",
                 "Bring it straight back to your chin as the other hand goes.",
-                "Keep moving your feet and swap your front foot halfway.",
+                "Keep moving your feet, and swap your front foot halfway through the time.",
             ),
             cues = listOf("Turn from your hips, not just your arms.", "Keep your hands up between punches.", "Breathe out on every punch."),
             mistakes = listOf("Snapping your elbow fully straight.", "Letting your hands drop to your waist."),
@@ -988,6 +1097,16 @@ object ExerciseGuides {
             ),
             cues = listOf("Stand tall through your chest.", "Pump your arms to set the pace.", "Land softly on the ball of your foot."),
             mistakes = listOf("Leaning back to lift the knee.", "Letting the knees stay low as you tire."),
+        ),
+        "Inchworm" to guide(
+            steps = listOf(
+                "Stand tall, then bend forward and put your hands on the floor. Bend your knees as much as you need.",
+                "Walk your hands forward until you are in a push-up position.",
+                "Walk your hands back to your feet and stand up tall.",
+                "Repeat at a steady pace until the time is up.",
+            ),
+            cues = listOf("Keep your stomach tight in the push-up position.", "Take small steps with your hands.", "Breathe steadily."),
+            mistakes = listOf("Letting your hips sag.", "Forcing your legs straight.", "Rushing and losing balance."),
         ),
         "Jumping jack" to guide(
             steps = listOf(
@@ -1035,6 +1154,15 @@ object ExerciseGuides {
             ),
             cues = listOf("Stay on the balls of your feet.", "Keep your chest tall.", "Aim for quick, light steps."),
             mistakes = listOf("Leaning back.", "Landing heavily on your heels."),
+        ),
+        "Butt kicks" to guide(
+            steps = listOf(
+                "Stand tall with your feet hip-width apart.",
+                "Jog on the spot, bringing each heel up toward your glutes.",
+                "Swing your arms in time with your legs until the time is up.",
+            ),
+            cues = listOf("Knees point at the floor.", "Land softly on the balls of your feet.", "Keep your chest tall."),
+            mistakes = listOf("Leaning forward.", "Landing heavily.", "Lifting your knees instead of your heels."),
         ),
     )
 }

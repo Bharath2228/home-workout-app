@@ -28,6 +28,7 @@ class ExerciseGuidesTest {
         val moves = GeneralWarmUp.movesFor(Movement.entries.toSet())
         val missing = moves.filter { ExerciseGuides.forExercise(it.name) == null }.map { it.name }
         assertTrue("Missing guides: $missing", missing.isEmpty())
+        moves.forEach { assertTrue("No drawing for ${it.name}", ExerciseFigures.forExercise(it.name) != null) }
     }
 
     @Test

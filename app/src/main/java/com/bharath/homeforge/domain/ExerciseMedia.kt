@@ -37,7 +37,8 @@ object ExerciseMediaLibrary {
             listOf("ex_split_squat_1"),
             ImageCredit("AlucardEvil40", "CC BY-SA 4.0", "https://creativecommons.org/licenses/by-sa/4.0/", "https://wger.de/en/exercise/1706/view/"),
         ),
-        "Goblet reverse lunge" to ExerciseMedia(
+        // The picture shows the lunge without a weight.
+        "Bodyweight reverse lunge" to ExerciseMedia(
             listOf("ex_goblet_reverse_lunge_1"),
             ImageCredit("philip", "CC BY-SA 4.0", "https://creativecommons.org/licenses/by-sa/4.0/", "https://wger.de/en/exercise/999/view/"),
         ),

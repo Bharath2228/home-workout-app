@@ -13,13 +13,15 @@ object WorkoutShaper {
 
     private const val WARM_UP_SECONDS = 5 * 60
     private const val SET_SECONDS = 45
+    private const val BOTH_SIDES_SECONDS = 70
     private const val SHORT_SETS = 2
     private const val SHORT_REST_SECONDS = 60
     private const val SHORTEST_REST_SECONDS = 45
+    private const val ONE_SIDE_REST_SECONDS = 30
 
     /** Sets and rests, with five minutes to warm up. */
     fun estimatedSeconds(items: List<PlannedExercise>, circuit: Boolean): Int {
-        val sets = items.sumOf { it.sets * (SET_SECONDS + it.restSeconds) }
+        val sets = items.sumOf { it.sets * ((if (it.exercise.eachSide) BOTH_SIDES_SECONDS else SET_SECONDS) + it.restSeconds) }
         // The rest between rounds replaces one of the short ones.
         val rounds = items.maxOfOrNull { it.sets } ?: 0
         val roundRests = if (circuit) (rounds - 1).coerceAtLeast(0) * (ROUND_REST_SECONDS - STATION_REST_SECONDS) else 0
@@ -35,7 +37,10 @@ object WorkoutShaper {
 
         // Long rests would leave room for only one or two exercises.
         val longestRest = if (minutes <= 20) SHORTEST_REST_SECONDS else SHORT_REST_SECONDS
-        val items = planned.map { it.copy(restSeconds = minOf(it.restSeconds, longestRest)) }
+        // One side rests while the other works, so those need less.
+        val items = planned.map {
+            it.copy(restSeconds = minOf(it.restSeconds, if (it.exercise.eachSide) minOf(longestRest, ONE_SIDE_REST_SECONDS) else longestRest))
+        }
 
         // Most useful exercises first. Everything starts at two sets; leftover time then goes back to the main lifts.
         val order = items.indices.sortedWith(compareBy({ priority(items[it].exercise.movement) }, { it }))

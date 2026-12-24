@@ -27,17 +27,38 @@ data class Pose(
     val footB: Float,
     val lift: Float,
     val shift: Float,
+    /** How far the shoulders are pulled up toward the ears; negative is down. */
+    val shrug: Float = 0f,
+    /** Rounds the back up; negative lets it sink. */
+    val arch: Float = 0f,
 )
 
 enum class Joint { HIP, SHOULDER, HAND_A, HAND_B, KNEE_A, FOOT_A, FOOT_B, TOE_A }
 
-enum class Load { NONE, DUMBBELLS, DUMBBELL_ONE_HAND, DUMBBELL_BOTH_HANDS, BAR_HANDS, BAR_BACK, BAR_HIPS }
+enum class Load { NONE, DUMBBELLS, DUMBBELL_ONE_HAND, DUMBBELL_BOTH_HANDS, DUMBBELL_HIPS, BAR_HANDS, BAR_BACK, BAR_FRONT, BAR_HIPS, TOWEL }
+
+/** Which way a dumbbell points in the picture. */
+enum class Held {
+    LEVEL,
+
+    /** Pointing at you, so you only see its round end. */
+    END_ON,
+    UPRIGHT,
+
+    /** Across the forearm, as with palms facing each other. */
+    ACROSS_ARM,
+    ALONG_ARM,
+}
+
+/** The limbs that do the work, for exercises that train one side at a time. */
+enum class WorkingSide { BOTH, A, B }
 
 sealed interface Scenery {
     /** Something solid under [joint] to stand, sit or lean on. */
-    data class Box(val joint: Joint, val width: Float = 0.22f) : Scenery
+    /** [shift] moves it sideways, so a hand can hold its edge. */
+    data class Box(val joint: Joint, val width: Float = 0.22f, val shift: Float = 0f) : Scenery
     data class Table(val joint: Joint) : Scenery
-    data class Wall(val joint: Joint, val offset: Float) : Scenery
+    data class Wall(val joint: Joint, val offset: Float, val height: Float = 0.95f) : Scenery
     data object PullUpBar : Scenery
 }
 
@@ -54,6 +75,16 @@ data class Figure(
     val scenery: List<Scenery> = emptyList(),
     val front: Boolean = false,
     val floor: Boolean = true,
+    val held: Held = Held.LEVEL,
+    val side: WorkingSide = WorkingSide.BOTH,
+    /** Moves without a pause at each position. */
+    val smooth: Boolean = false,
+    /** Bends the knees more where a passing foot would go through the floor. */
+    val clearFloor: Boolean = false,
+    /** How long the torso looks. Less than 1 when someone seen from the front leans toward you. */
+    val torsoLength: Float = 1f,
+    /** Time from one position to the next. */
+    val stepMillis: Int = 1300,
 )
 
 enum class InkRole { BODY, BODY_FAR, WORKING, WEIGHT, SCENERY }
@@ -68,7 +99,7 @@ sealed interface Ink {
 data class FigureBounds(val left: Float, val bottom: Float, val right: Float, val top: Float)
 
 /** Turns a [Figure] into lines and dots. One unit is roughly the height of a standing person; y points up. */
-class FigureRenderer(private val figure: Figure, private val movement: Movement) {
+class FigureRenderer(private val figure: Figure, private val working: Set<Muscle>) {
 
     private class Body(
         val hip: Vec, val shoulder: Vec, val head: Vec,
@@ -133,29 +164,52 @@ class FigureRenderer(private val figure: Figure, private val movement: Movement)
         val count = figure.poses.size
         val position = (time.coerceIn(0f, 1f) * count) % count
         val index = position.toInt()
-        val pose = mix(figure.poses[index], figure.poses[(index + 1) % count], ease(position - index))
+        val from = figure.poses[index]
+        val to = figure.poses[(index + 1) % count]
+        val step = if (figure.smooth) position - index else ease(position - index)
+        val pose = mix(from, to, step)
         val built = build(pose)
         var body = if (figure.holdHeight) {
             built.moved(Vec(0f, base.at(figure.anchor).y - built.at(figure.anchor).y + pose.lift - figure.poses.first().lift))
+        } else if (figure.clearFloor) {
+            // Glide between the two heights; a foot swinging past must not push the whole body up.
+            built.moved(Vec(0f, mix(from.lift - build(from).lowest(), to.lift - build(to).lowest(), step)))
         } else {
             grounded(built, pose.lift)
         }
         body = body.moved(Vec(base.at(figure.anchor).x - body.at(figure.anchor).x + pose.shift, 0f))
-        return draw(pin(body), withFloor)
+        if (figure.clearFloor) body = clearFloor(body)
+        return draw(pin(body), withFloor, pose.arch)
     }
 
     private fun grounded(body: Body, lift: Float) = body.moved(Vec(0f, lift - body.lowest()))
 
+    private fun clearFloor(body: Body): Body {
+        var b = body
+        val lowA = minOf(b.footA.y, b.toeA.y)
+        if (lowA < 0f || b.kneeA.y < 0f) {
+            val target = b.footA + Vec(0f, maxOf(0f, -lowA))
+            bend(b.hipA, target, THIGH, SHIN, b.kneeA, aboveFloor = true).let { b = b.with(kneeA = it.first, footA = it.second) }
+        }
+        val lowB = minOf(b.footB.y, b.toeB.y)
+        if (lowB < 0f || b.kneeB.y < 0f) {
+            val target = b.footB + Vec(0f, maxOf(0f, -lowB))
+            bend(b.hipB, target, THIGH, SHIN, b.kneeB, aboveFloor = true).let { b = b.with(kneeB = it.first, footB = it.second) }
+        }
+        return b
+    }
+
     private fun build(p: Pose): Body {
         val hip = Vec(0f, 0f)
-        val shoulder = hip + dir(p.torso) * TORSO
+        val shoulder = hip + dir(p.torso) * (TORSO * figure.torsoLength)
+        val shrug = dir(p.torso) * p.shrug
         val hipGap = if (figure.front) HIP_HALF else 0f
         val shoulderGap = if (figure.front) SHOULDER_HALF else 0f
         val across = dir(p.torso + 90f)
         val hipA = hip - across * hipGap
         val hipB = hip + across * hipGap
-        val shoulderA = shoulder - across * shoulderGap
-        val shoulderB = shoulder + across * shoulderGap
+        val shoulderA = shoulder - across * shoulderGap + shrug
+        val shoulderB = shoulder + across * shoulderGap + shrug
         val kneeA = hipA + dir(p.legA.first) * THIGH
         val kneeB = hipB + dir(p.legB.first) * THIGH
         val footA = kneeA + dir(p.legA.second) * SHIN
@@ -164,7 +218,7 @@ class FigureRenderer(private val figure: Figure, private val movement: Movement)
         val elbowB = shoulderB + dir(p.armB.first) * UPPER_ARM
         val toe = if (figure.front) FOOT * 0.6f else FOOT
         return Body(
-            hip, shoulder, shoulder + dir(p.head) * NECK, hipA, hipB, shoulderA, shoulderB, kneeA, kneeB, footA, footB,
+            hip, shoulder, shoulder + dir(p.head) * (NECK * (0.4f + 0.6f * figure.torsoLength)), hipA, hipB, shoulderA, shoulderB, kneeA, kneeB, footA, footB,
             footA + dir(p.footA) * toe, footB + dir(p.footB) * toe, elbowA, elbowB,
             elbowA + dir(p.armA.second) * FOREARM, elbowB + dir(p.armB.second) * FOREARM,
         )
@@ -186,7 +240,7 @@ class FigureRenderer(private val figure: Figure, private val movement: Movement)
     }
 
     /** Places the middle joint of a two-part limb so its end reaches [target], bending the way [hint] does. */
-    private fun bend(root: Vec, target: Vec, upper: Float, lower: Float, hint: Vec): Pair<Vec, Vec> {
+    private fun bend(root: Vec, target: Vec, upper: Float, lower: Float, hint: Vec, aboveFloor: Boolean = false): Pair<Vec, Vec> {
         val gap = target - root
         val raw = hypot(gap.x, gap.y).coerceAtLeast(1e-4f)
         val length = raw.coerceIn(abs(upper - lower) + 1e-3f, upper + lower - 1e-3f)
@@ -196,52 +250,82 @@ class FigureRenderer(private val figure: Figure, private val movement: Movement)
         val middle = root + unit * along
         val side = Vec(-unit.y, unit.x) * aside
         val options = listOf(middle + side, middle - side)
-        return options.minBy { hypot(it.x - hint.x, it.y - hint.y) } to root + unit * length
+        val allowed = if (aboveFloor) options.filter { it.y >= 0f }.ifEmpty { listOf(options.maxBy { it.y }) } else options
+        return allowed.minBy { hypot(it.x - hint.x, it.y - hint.y) } to root + unit * length
     }
 
-    private fun draw(b: Body, withFloor: Boolean): List<Ink> = buildList {
-        val working = workingParts(movement)
-        fun role(part: Part, far: Boolean) = when {
-            part in working -> InkRole.WORKING
+    private fun draw(b: Body, withFloor: Boolean, arch: Float): List<Ink> = buildList {
+        val parts = working.map(::partOf).toSet()
+        fun worksOn(sideB: Boolean) = figure.side == WorkingSide.BOTH || (figure.side == WorkingSide.B) == sideB
+        fun role(part: Part, far: Boolean, sideB: Boolean = far) = when {
+            part in parts && (part == Part.UPPER_TORSO || part == Part.LOWER_TORSO || worksOn(sideB)) -> InkRole.WORKING
             far -> InkRole.BODY_FAR
             else -> InkRole.BODY
         }
-        fun limb(from: Vec, to: Vec, part: Part, far: Boolean = false) = add(Ink.Stroke(from, to, LIMB, role(part, far)))
+        fun limb(from: Vec, to: Vec, part: Part, far: Boolean = false, sideB: Boolean = far) =
+            add(Ink.Stroke(from, to, LIMB, role(part, far, sideB)))
+        fun upperArm(shoulder: Vec, elbow: Vec, far: Boolean, sideB: Boolean) {
+            limb(shoulder, elbow, Part.UPPER_ARM, far, sideB)
+            if (Part.SHOULDERS in parts && worksOn(sideB)) {
+                add(Ink.Stroke(shoulder, shoulder + (elbow - shoulder) * 0.4f, LIMB, InkRole.WORKING))
+            }
+        }
+        fun torso(width: Float) {
+            if (arch != 0f) {
+                val points = (0..CURVE).map {
+                    val t = it / CURVE.toFloat()
+                    b.shoulder + (b.hip - b.shoulder) * t + Vec(0f, arch * 4 * t * (1 - t))
+                }
+                points.zipWithNext { from, to -> add(Ink.Stroke(from, to, width, InkRole.BODY)) }
+                if (Part.LOWER_TORSO in parts) {
+                    points.drop(CURVE / 2).zipWithNext { from, to -> add(Ink.Stroke(from, to, width, InkRole.WORKING)) }
+                }
+                return
+            }
+            add(Ink.Stroke(b.shoulder, b.hip, width, InkRole.BODY))
+            if (Part.UPPER_TORSO in parts) add(Ink.Stroke(b.shoulder, b.shoulder + (b.hip - b.shoulder) * 0.42f, width, InkRole.WORKING))
+            if (Part.LOWER_TORSO in parts) add(Ink.Stroke(b.shoulder + (b.hip - b.shoulder) * 0.58f, b.hip, width, InkRole.WORKING))
+        }
 
         figure.scenery.forEach { addScenery(it) }
         if (withFloor && figure.floor) {
             add(Ink.Stroke(Vec(bounds.left, -LIMB / 2 - LINE), Vec(bounds.right, -LIMB / 2 - LINE), LINE, InkRole.SCENERY))
         }
         // A bar on the back or hips sits behind the body, or it would hide the head.
-        val loadBehind = figure.load == Load.BAR_BACK || figure.load == Load.BAR_HIPS
+        val loadBehind = figure.load == Load.BAR_BACK || figure.load == Load.BAR_FRONT || figure.load == Load.BAR_HIPS
         if (loadBehind) addLoad(b)
         val farLimbs = !figure.front
-        limb(b.hipB, b.kneeB, Part.THIGH, farLimbs)
-        limb(b.kneeB, b.footB, Part.SHIN, farLimbs)
-        limb(b.footB, b.toeB, Part.FOOT, farLimbs)
-        limb(b.shoulderB, b.elbowB, Part.UPPER_ARM, farLimbs)
-        limb(b.elbowB, b.handB, Part.FOREARM, farLimbs)
+        limb(b.hipB, b.kneeB, Part.THIGH, farLimbs, sideB = true)
+        limb(b.kneeB, b.footB, Part.SHIN, farLimbs, sideB = true)
+        limb(b.footB, b.toeB, Part.FOOT, farLimbs, sideB = true)
+        upperArm(b.shoulderB, b.elbowB, farLimbs, sideB = true)
+        limb(b.elbowB, b.handB, Part.FOREARM, farLimbs, sideB = true)
         if (figure.front) {
-            add(Ink.Stroke(b.shoulderA, b.shoulderB, LIMB, role(Part.SHOULDERS, false)))
-            add(Ink.Stroke(b.hipA, b.hipB, LIMB, role(Part.TORSO, false)))
-            add(Ink.Stroke(b.shoulder, b.hip, LIMB * 2.6f, role(Part.TORSO, false)))
+            torso(LIMB * 2.6f)
+            add(Ink.Stroke(b.hipA, b.hipB, LIMB, role(Part.HIPS, false)))
+            add(Ink.Stroke(b.shoulderA, b.shoulderB, LIMB, role(Part.TRAPS, false)))
         } else {
-            add(Ink.Stroke(b.shoulder, b.hip, LIMB * 1.5f, role(Part.TORSO, false)))
+            torso(LIMB * 1.5f)
+            if (Part.TRAPS in parts) add(Ink.Dot(b.shoulder, LIMB * 0.75f, InkRole.WORKING))
         }
         limb(b.hipA, b.kneeA, Part.THIGH)
         limb(b.kneeA, b.footA, Part.SHIN)
         limb(b.footA, b.toeA, Part.FOOT)
+        if (!figure.front && Part.HIPS in parts) add(Ink.Dot(b.hip, LIMB * 0.85f, InkRole.WORKING))
         add(Ink.Dot(b.head, HEAD, InkRole.BODY))
-        if (!loadBehind) addLoad(b)
-        limb(b.shoulderA, b.elbowA, Part.UPPER_ARM)
+        // Seen from the front, a weight in both hands is in front of the arms too.
+        val loadOnTop = figure.front && figure.load == Load.DUMBBELL_BOTH_HANDS
+        if (!loadBehind && !loadOnTop) addLoad(b)
+        upperArm(b.shoulderA, b.elbowA, far = false, sideB = false)
         limb(b.elbowA, b.handA, Part.FOREARM)
+        if (loadOnTop) addLoad(b)
     }
 
     private fun MutableList<Ink>.addScenery(item: Scenery) {
         fun line(from: Vec, to: Vec, width: Float = 0.022f) = add(Ink.Stroke(from, to, width, InkRole.SCENERY))
         when (item) {
             is Scenery.Box -> {
-                val at = base.at(item.joint)
+                val at = base.at(item.joint) + Vec(item.shift, 0f)
                 val top = at.y - LIMB / 2 - 0.011f
                 val half = item.width / 2
                 line(Vec(at.x - half, top), Vec(at.x + half, top))
@@ -255,7 +339,7 @@ class FigureRenderer(private val figure: Figure, private val movement: Movement)
             }
             is Scenery.Wall -> {
                 val x = base.at(item.joint).x + item.offset
-                line(Vec(x, 0f), Vec(x, 0.95f))
+                line(Vec(x, 0f), Vec(x, item.height))
             }
             Scenery.PullUpBar -> {
                 val at = base.at(Joint.HAND_B)
@@ -265,10 +349,22 @@ class FigureRenderer(private val figure: Figure, private val movement: Movement)
     }
 
     private fun MutableList<Ink>.addLoad(b: Body) {
-        fun dumbbell(at: Vec) {
-            add(Ink.Stroke(at - Vec(0.05f, 0f), at + Vec(0.05f, 0f), 0.018f, InkRole.WEIGHT))
+        fun dumbbell(at: Vec, elbow: Vec) {
+            val arm = (at - elbow) * (1f / hypot(at.x - elbow.x, at.y - elbow.y).coerceAtLeast(1e-4f))
+            val along = when (figure.held) {
+                Held.END_ON -> {
+                    add(Ink.Dot(at, 0.045f, InkRole.WEIGHT))
+                    return
+                }
+                Held.LEVEL -> Vec(1f, 0f)
+                Held.UPRIGHT -> Vec(0f, 1f)
+                Held.ACROSS_ARM -> Vec(-arm.y, arm.x)
+                Held.ALONG_ARM -> arm
+            }
+            val wide = Vec(-along.y, along.x) * 0.022f
+            add(Ink.Stroke(at - along * 0.05f, at + along * 0.05f, 0.018f, InkRole.WEIGHT))
             listOf(-0.05f, 0.05f).forEach {
-                add(Ink.Stroke(at + Vec(it, -0.022f), at + Vec(it, 0.022f), 0.034f, InkRole.WEIGHT))
+                add(Ink.Stroke(at + along * it - wide, at + along * it + wide, 0.034f, InkRole.WEIGHT))
             }
         }
         fun barbell(at: Vec) {
@@ -283,26 +379,32 @@ class FigureRenderer(private val figure: Figure, private val movement: Movement)
         when (figure.load) {
             Load.NONE -> Unit
             Load.DUMBBELLS -> {
-                dumbbell(b.handB)
-                dumbbell(b.handA)
+                dumbbell(b.handB, b.elbowB)
+                dumbbell(b.handA, b.elbowA)
             }
-            Load.DUMBBELL_ONE_HAND -> dumbbell(if (figure.front) b.handB else b.handA)
-            Load.DUMBBELL_BOTH_HANDS -> dumbbell(between)
+            Load.DUMBBELL_ONE_HAND -> if (figure.front) dumbbell(b.handB, b.elbowB) else dumbbell(b.handA, b.elbowA)
+            Load.DUMBBELL_BOTH_HANDS -> dumbbell(between, (b.elbowA + b.elbowB) * 0.5f)
+            Load.DUMBBELL_HIPS -> dumbbell(b.hip + Vec(0f, 0.07f), b.hip)
             Load.BAR_HANDS -> barbell(between)
             Load.BAR_BACK -> barbell(b.shoulder + Vec(-0.035f, 0.02f))
+            Load.BAR_FRONT -> barbell(b.shoulder + Vec(0.045f, 0.015f))
+            Load.TOWEL -> add(Ink.Stroke(b.handA, b.footA, 0.014f, InkRole.WEIGHT))
             Load.BAR_HIPS -> barbell(b.hip + Vec(0f, 0.09f))
         }
     }
 
-    private enum class Part { TORSO, SHOULDERS, THIGH, SHIN, FOOT, UPPER_ARM, FOREARM }
+    private enum class Part { UPPER_TORSO, LOWER_TORSO, HIPS, TRAPS, SHOULDERS, THIGH, SHIN, FOOT, UPPER_ARM, FOREARM }
 
-    private fun workingParts(movement: Movement): Set<Part> = when (movement) {
-        Movement.SQUAT, Movement.HINGE, Movement.LUNGE -> setOf(Part.THIGH)
-        Movement.HORIZONTAL_PUSH, Movement.VERTICAL_PUSH, Movement.TRICEP, Movement.BICEP -> setOf(Part.UPPER_ARM)
-        Movement.HORIZONTAL_PULL, Movement.VERTICAL_PULL, Movement.CORE -> setOf(Part.TORSO)
-        Movement.SHOULDER_ISOLATION -> setOf(Part.UPPER_ARM, Part.SHOULDERS)
-        Movement.CALF -> setOf(Part.SHIN)
-        Movement.CONDITIONING -> emptySet()
+    private fun partOf(muscle: Muscle): Part = when (muscle) {
+        Muscle.QUADS, Muscle.HAMSTRINGS, Muscle.INNER_THIGHS -> Part.THIGH
+        Muscle.GLUTES, Muscle.HIP_FLEXORS -> Part.HIPS
+        Muscle.CALVES -> Part.SHIN
+        Muscle.CHEST, Muscle.UPPER_BACK, Muscle.LATS -> Part.UPPER_TORSO
+        Muscle.ABS, Muscle.OBLIQUES, Muscle.LOWER_BACK -> Part.LOWER_TORSO
+        Muscle.TRAPS -> Part.TRAPS
+        Muscle.SHOULDERS -> Part.SHOULDERS
+        Muscle.BICEPS, Muscle.TRICEPS -> Part.UPPER_ARM
+        Muscle.FOREARMS -> Part.FOREARM
     }
 
     private companion object {
@@ -319,6 +421,7 @@ class FigureRenderer(private val figure: Figure, private val movement: Movement)
         const val LIMB = 0.05f
         const val LINE = 0.012f
         const val SAMPLES = 6
+        const val CURVE = 8
         const val MIN_WIDTH = 0.6f
 
         fun dir(degrees: Float): Vec {
@@ -345,7 +448,7 @@ class FigureRenderer(private val figure: Figure, private val movement: Movement)
         fun mix(a: Pose, b: Pose, t: Float) = Pose(
             turn(a.torso, b.torso, t), turn(a.head, b.head, t), turn(a.legA, b.legA, t), turn(a.legB, b.legB, t),
             turn(a.armA, b.armA, t), turn(a.armB, b.armB, t), turn(a.footA, b.footA, t), turn(a.footB, b.footB, t),
-            mix(a.lift, b.lift, t), mix(a.shift, b.shift, t),
+            mix(a.lift, b.lift, t), mix(a.shift, b.shift, t), mix(a.shrug, b.shrug, t), mix(a.arch, b.arch, t),
         )
     }
 }

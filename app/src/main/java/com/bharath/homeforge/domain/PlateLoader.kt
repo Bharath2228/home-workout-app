@@ -3,23 +3,18 @@ package com.bharath.homeforge.domain
 object PlateLoader {
 
     /**
-     * Fewest plates (heaviest first) for one dumbbell, or one side of the barbell, that reach [targetKg].
+     * Fewest plates (heaviest first) for one end of the rod, so that both ends together weigh [targetKg].
      * Null if that exact weight can't be built.
      */
     fun platesFor(equipment: Equipment, rig: Rig, targetKg: Double): List<Double>? {
         val targetGrams = grams(targetKg)
-        val needed = if (rig == Rig.BARBELL) {
-            if (targetGrams % 2 != 0) return null
-            targetGrams / 2
-        } else {
-            targetGrams
-        }
-        if (needed < 0) return null
+        if (targetGrams < 0 || targetGrams % 2 != 0) return null
+        val needed = targetGrams / 2
 
         val limits = equipment.plates
             .filter { it.count > 0 && it.weightKg > 0 }
             .sortedByDescending { it.weightKg }
-            .map { grams(it.weightKg) to (if (rig == Rig.SINGLE_DUMBBELL) it.count else it.count / 2) }
+            .map { grams(it.weightKg) to it.count / if (rig == Rig.DUMBBELL_PAIR) 4 else 2 }
 
         var best: Map<Int, List<Int>> = mapOf(0 to emptyList())
         for ((plateGrams, max) in limits) {
@@ -40,16 +35,8 @@ object PlateLoader {
 
     fun describe(equipment: Equipment, rig: Rig, targetKg: Double): String? {
         val plates = platesFor(equipment, rig, targetKg) ?: return null
-        val list = if (plates.isEmpty()) "no plates" else plates.joinToString(" + ") { format(it) }
-        return when (rig) {
-            // One side of the bar; you load the identical mirror on the other side to balance it.
-            Rig.BARBELL -> "Per side: $list"
-            // Short for "split this evenly across both ends of the one dumbbell" — it's the total
-            // for that dumbbell, not one side, but spelling that out every time doesn't fit on a
-            // single line, so "Both ends" carries the distinction instead.
-            Rig.DUMBBELL_PAIR -> "Both ends: $list"
-            Rig.SINGLE_DUMBBELL -> "Both ends: $list"
-        }
+        val list = plates.joinToString(" + ") { format(it) }
+        return if (plates.isEmpty()) "No plates, just the rod" else "On each end: $list"
     }
 
     private fun format(kg: Double): String = if (kg == kg.toLong().toDouble()) kg.toLong().toString() else kg.toString()

@@ -69,7 +69,7 @@ object WeeklyReview {
     }
 
     private fun volume(workouts: List<ReviewWorkout>) =
-        workouts.sumOf { workout -> workout.efforts.sumOf { (it.weightKg ?: 0.0) * it.reps } }
+        workouts.sumOf { workout -> workout.efforts.sumOf { ExerciseLibrary.liftedKg(it.exercise, it.weightKg, it.reps) } }
 
     private fun average(points: List<WeightPoint>, days: LongRange): Double? =
         points.filter { it.epochDay in days }.takeIf { it.isNotEmpty() }?.map { it.kg }?.average()

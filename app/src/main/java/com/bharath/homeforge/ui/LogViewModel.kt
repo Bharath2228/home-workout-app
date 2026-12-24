@@ -120,7 +120,7 @@ class WorkoutDraft(
     /** Total weight moved in finished sets. Bodyweight exercises don't add to it. */
     val volumeKg: Double
         get() = exercises.filter { it.planned.exercise.rig != null }.sumOf { e ->
-            e.sets.filter { it.done }.sumOf { (parseDecimal(it.weight) ?: 0.0) * (it.reps.toIntOrNull() ?: 0) }
+            e.sets.filter { it.done }.sumOf { ExerciseLibrary.liftedKg(e.planned.exercise.name, parseDecimal(it.weight), it.reps.toIntOrNull() ?: 0) }
         }
 
     /** The exercise to do now: the first unfinished one, or in a circuit the one furthest behind. */
@@ -421,6 +421,10 @@ class LogViewModel(app: Application) : AndroidViewModel(app) {
     var workPreparing by mutableStateOf(false)
         private set
 
+    /** 1 or 2 while a timed set is done once per side, otherwise 0. */
+    var workSide by mutableIntStateOf(0)
+        private set
+
     private var workJob: Job? = null
 
     /** Counts a timed set down, ticks it done at zero and starts the rest. */
@@ -431,15 +435,25 @@ class LogViewModel(app: Application) : AndroidViewModel(app) {
         stopWork()
         workSet = set
         workJob = viewModelScope.launch {
-            workPreparing = true
-            say("${exercise.planned.exercise.name}, $seconds seconds. Get ready.")
-            countDown(GET_READY_SECONDS)
-            workPreparing = false
-            beep()
-            countDown(seconds) { left ->
-                when {
-                    left == 10 && seconds >= 20 -> say("10 seconds left.")
-                    left == seconds / 2 && seconds >= 40 -> say("Halfway.")
+            val sides = if (exercise.planned.exercise.eachSide) 2 else 1
+            repeat(sides) { side ->
+                workSide = if (sides > 1) side + 1 else 0
+                workPreparing = true
+                if (side == 0) {
+                    say("${exercise.planned.exercise.name}, $seconds seconds${if (sides > 1) " each side" else ""}. Get ready.")
+                } else {
+                    buzz()
+                    beep()
+                    say("Switch sides.")
+                }
+                countDown(GET_READY_SECONDS)
+                workPreparing = false
+                beep()
+                countDown(seconds) { left ->
+                    when {
+                        left == 10 && seconds >= 20 -> say("10 seconds left.")
+                        left == seconds / 2 && seconds >= 40 -> say("Halfway.")
+                    }
                 }
             }
             workSet = null
@@ -559,7 +573,7 @@ class LogViewModel(app: Application) : AndroidViewModel(app) {
                 sets,
             )
             val durationSecs = maxOf(0L, (endedAt - draft.startedAt) / 1000L)
-            val totalVolume = sets.sumOf { (it.weightKg ?: 0.0) * it.reps }
+            val totalVolume = sets.sumOf { ExerciseLibrary.liftedKg(it.exerciseName, it.weightKg, it.reps) }
             val dayName = draft.name
 
             workout = null
@@ -588,7 +602,7 @@ class LogViewModel(app: Application) : AndroidViewModel(app) {
                 newRecords = records,
                 syncedToHealthConnect = synced,
                 activeKcal = health.bodyWeightKg?.let {
-                    CalorieEstimator.activeKcal(it, durationSecs / 60.0, userPrefsRepo.userPrefs.value.goal).roundToInt()
+                    CalorieEstimator.forWorkout(it, durationSecs / 60.0, sets.map { set -> set.exerciseName }).roundToInt()
                 },
             )
         }
@@ -657,7 +671,7 @@ class LogViewModel(app: Application) : AndroidViewModel(app) {
         val next = workout?.current ?: return ""
         val set = next.sets.firstOrNull { !it.done } ?: return ""
         val weight = if (next.planned.exercise.rig != null) parseDecimal(set.weight)?.let { ", ${formatKg(it)} kilos" }.orEmpty() else ""
-        val amount = "${set.reps} ${if (next.planned.exercise.timed) "seconds" else "reps"}"
+        val amount = "${set.reps} ${if (next.planned.exercise.timed) "seconds" else "reps"}${if (next.planned.exercise.eachSide) " each side" else ""}"
         return "${next.planned.exercise.name}, $amount$weight."
     }
 

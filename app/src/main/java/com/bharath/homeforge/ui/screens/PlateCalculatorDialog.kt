@@ -92,7 +92,7 @@ fun PlateCalculatorDialog(
                 }
                 Column {
                     Text(
-                        "Plate Loading Visualizer",
+                        "Plates to load",
                         style = MaterialTheme.typography.titleMedium,
                         fontWeight = FontWeight.Bold,
                     )
@@ -136,7 +136,7 @@ fun PlateCalculatorDialog(
                             color = MaterialTheme.colorScheme.primary,
                         )
                         Text(
-                            text = if (rig == Rig.DUMBBELL_PAIR) "per dumbbell" else "total load",
+                            text = if (rig == Rig.DUMBBELL_PAIR) "plates on each dumbbell" else "plates on both ends together",
                             style = MaterialTheme.typography.labelSmall,
                             color = MaterialTheme.colorScheme.onSurfaceVariant,
                         )
@@ -196,7 +196,7 @@ fun PlateCalculatorDialog(
                             // Stacked Plates on Sleeve
                             if (plates.isNullOrEmpty()) {
                                 Text(
-                                    "No plates needed\n(Bar weight only)",
+                                    "No plates needed\n(just the rod)",
                                     style = MaterialTheme.typography.labelSmall,
                                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                                     textAlign = TextAlign.Center,

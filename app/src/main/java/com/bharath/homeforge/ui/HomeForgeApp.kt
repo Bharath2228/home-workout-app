@@ -39,6 +39,7 @@ import androidx.navigation.compose.currentBackStackEntryAsState
 import androidx.navigation.compose.rememberNavController
 import androidx.navigation.navArgument
 import com.bharath.homeforge.LaunchRequest
+import com.bharath.homeforge.data.HealthSync
 import com.bharath.homeforge.data.UserPrefsRepository
 import com.bharath.homeforge.reminders.ReminderScheduler
 import com.bharath.homeforge.ui.screens.ActiveWorkoutBanner
@@ -239,6 +240,7 @@ private fun MainScaffold(startRoute: String, logVm: LogViewModel, request: Launc
                 ) { entry ->
                     ExerciseDetailScreen(
                         name = entry.arguments?.getString("name").orEmpty(),
+                        bodyWeightKg = HealthSync.savedBodyWeight(LocalContext.current),
                         onBack = { navController.popBackStack() },
                     )
                 }

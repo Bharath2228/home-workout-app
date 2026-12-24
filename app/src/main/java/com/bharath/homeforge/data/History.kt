@@ -1,5 +1,7 @@
 package com.bharath.homeforge.data
 
+import com.bharath.homeforge.domain.ExerciseLibrary
+
 data class SessionPoint(
     val time: Long,
     val topWeightKg: Double?,
@@ -14,7 +16,7 @@ fun buildHistory(sets: List<LoggedSet>): Map<String, List<SessionPoint>> =
                 time = session.minOf { it.loggedAt },
                 topWeightKg = session.mapNotNull { it.weightKg }.maxOrNull(),
                 totalReps = session.sumOf { it.reps },
-                volumeKg = session.sumOf { (it.weightKg ?: 0.0) * it.reps },
+                volumeKg = session.sumOf { ExerciseLibrary.liftedKg(it.exerciseName, it.weightKg, it.reps) },
             )
         }.sortedBy { it.time }
     }
