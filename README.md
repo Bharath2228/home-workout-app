@@ -56,6 +56,8 @@ the phone, so it works offline.
 ### Logging a workout
 - Log weight and reps for each set, with last time's result shown.
 - Add, remove and reorder exercises and sets during a workout.
+- Can't do an exercise today? **Swap exercise** offers similar ones for the same muscles. Sets you already did are kept,
+  and your plan doesn't change.
 - **Add Exercise picker** with a live search bar and muscle-group filter chips (Push, Pull, Legs, Arms,
   Shoulders, Core, Cardio) so you can find exercises instantly by name or category.
 - Rate how a set felt (easy, OK, hard) once you tick it done. Weight and rep suggestions use that alongside your

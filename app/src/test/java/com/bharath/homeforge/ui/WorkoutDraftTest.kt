@@ -60,4 +60,49 @@ class WorkoutDraftTest {
         assertEquals(45 * minute, draft.lengthMs(45 * minute))
         assertEquals(31 * minute, draft.lengthMs(600 * minute))
     }
+
+    private fun replacement(id: Int, sets: Int, before: Int) = ExerciseDraft(
+        id, PlannedExercise(-1, ExerciseLibrary.all[5], sets, 8..12, null, 90), null, null, List(sets) { SetDraft("", "10") }, before,
+    )
+
+    @Test
+    fun swappingAnUntouchedExerciseReplacesIt() {
+        val draft = draft(circuit = false)
+        draft.swap(draft.exercises[0], replacement(9, 2, 0))
+        assertEquals(listOf(9, 1), draft.exercises.map { it.id })
+        assertEquals(4, draft.totalSets)
+    }
+
+    @Test
+    fun swappingKeepsTickedSets() {
+        val draft = draft(circuit = false)
+        draft.exercises[0].sets[0].done = true
+        draft.swap(draft.exercises[0], replacement(9, 1, 1))
+        assertEquals(listOf(0, 9, 1), draft.exercises.map { it.id })
+        assertEquals(1, draft.doneSets)
+        assertEquals(4, draft.totalSets)
+        assertEquals(9, draft.current?.id)
+    }
+
+    @Test
+    fun swappingInACircuitStaysInTheSameRound() {
+        val draft = draft(circuit = true)
+        draft.exercises.forEach { it.sets[0].done = true }
+        draft.swap(draft.exercises[0], replacement(9, 1, 1))
+        assertEquals(2, draft.round)
+        assertEquals(listOf(9 to 15, 1 to 0), draft.play())
+    }
+
+    @Test
+    fun swappingEitherHalfOfASupersetKeepsThePair() {
+        val first = draft(circuit = false).apply { exercises[0].isSuperset = true }
+        first.exercises[0].sets[0].done = true
+        first.swap(first.exercises[0], replacement(9, 1, 1))
+        assertEquals(listOf(1 to 90, 9 to 0, 1 to 0), first.play())
+
+        val second = draft(circuit = false).apply { exercises[0].isSuperset = true }
+        second.exercises.forEach { it.sets[0].done = true }
+        second.swap(second.exercises[1], replacement(9, 1, 1))
+        assertEquals(listOf(0 to 0, 9 to 0), second.play())
+    }
 }

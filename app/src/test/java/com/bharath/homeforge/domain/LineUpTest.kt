@@ -81,4 +81,20 @@ class LineUpTest {
         listOf(Muscle.QUADS, Muscle.GLUTES, Muscle.HAMSTRINGS, Muscle.CHEST, Muscle.UPPER_BACK, Muscle.LATS, Muscle.SHOULDERS, Muscle.BICEPS, Muscle.TRICEPS, Muscle.CALVES, Muscle.ABS)
             .forEach { assertTrue("$split $level block $block: $it gets ${sets[it]}", (sets[it] ?: 0.0) >= least) }
     }
+
+    @Test
+    fun everyExerciseHasSimilarAlternatives() {
+        ExerciseLibrary.all.forEach { exercise ->
+            Level.entries.forEach { level ->
+                val options = ExerciseLibrary.alternativesFor(exercise, level, equipmentFree = true, pullUpBar = false, taken = emptySet())
+                assertTrue("${exercise.name} has no alternative", options.isNotEmpty())
+                assertTrue(options.all { (it.movement == exercise.movement || exercise.movement == Movement.VERTICAL_PULL && it.movement == Movement.HORIZONTAL_PULL) && it.equipmentFree && it.prop != "a pull-up bar" })
+                assertTrue(exercise !in options)
+            }
+        }
+        val squat = ExerciseLibrary.all.first { it.movement == Movement.SQUAT }
+        val all = ExerciseLibrary.alternativesFor(squat, Level.BEGINNER, false, true, emptySet())
+        assertTrue(all.first().name !in ExerciseLibrary.alternativesFor(squat, Level.BEGINNER, false, true, setOf(all.first().name)).map { it.name })
+        assertTrue(all.first().level == Level.BEGINNER)
+    }
 }

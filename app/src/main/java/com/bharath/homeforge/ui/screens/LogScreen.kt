@@ -39,6 +39,8 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalFocusManager
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import com.bharath.homeforge.ui.ExerciseDraft
+import com.bharath.homeforge.domain.ExerciseLibrary
 import com.bharath.homeforge.domain.Rig
 import com.bharath.homeforge.domain.WarmUp
 import com.bharath.homeforge.ui.LogViewModel
@@ -63,7 +65,9 @@ fun LogScreen(onOpenExercise: (String) -> Unit, onOpenCalendar: () -> Unit, onOp
 private fun WorkoutPane(workout: WorkoutDraft, onOpenExercise: (String) -> Unit, vm: LogViewModel) {
     val equipment by vm.equipment.collectAsStateWithLifecycle()
     val userPrefs by vm.userPrefs.collectAsStateWithLifecycle()
+    val levelStatus by vm.levelStatus.collectAsStateWithLifecycle()
     var picking by remember { mutableStateOf(false) }
+    var swapping by remember { mutableStateOf<ExerciseDraft?>(null) }
     var discarding by remember { mutableStateOf(false) }
     var finishing by remember { mutableStateOf(false) }
     var plateTarget by remember { mutableStateOf<Pair<Rig, Double>?>(null) }
@@ -127,6 +131,10 @@ private fun WorkoutPane(workout: WorkoutDraft, onOpenExercise: (String) -> Unit,
                     canLinkNext = !workout.circuit && index < workout.exercises.lastIndex,
                     onMoveUp = { vm.moveExercise(index, -1) },
                     onMoveDown = { vm.moveExercise(index, 1) },
+                    onSwap = {
+                        focusManager.clearFocus()
+                        swapping = exercise
+                    },
                     onRemove = { vm.removeExercise(index) },
                     onAddSet = { vm.addSet(exercise) },
                     onRemoveSet = { vm.removeLastSet(exercise) },
@@ -163,6 +171,22 @@ private fun WorkoutPane(workout: WorkoutDraft, onOpenExercise: (String) -> Unit,
                 picking = false
             },
             onDismiss = { picking = false },
+        )
+    }
+    swapping?.let { old ->
+        val exercise = old.planned.exercise
+        SwapDialog(
+            name = exercise.name,
+            options = ExerciseLibrary.alternativesFor(
+                exercise, levelStatus.level, userPrefs.noEquipment, userPrefs.pullUpBar,
+                taken = workout.exercises.map { it.planned.exercise.name }.toSet(),
+            ),
+            level = levelStatus.level,
+            onPick = {
+                vm.swapExercise(old, it)
+                swapping = null
+            },
+            onDismiss = { swapping = null },
         )
     }
     if (discarding) {

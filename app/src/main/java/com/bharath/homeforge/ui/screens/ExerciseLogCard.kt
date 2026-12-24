@@ -58,6 +58,7 @@ fun ExerciseLog(
     canLinkNext: Boolean,
     onMoveUp: () -> Unit,
     onMoveDown: () -> Unit,
+    onSwap: () -> Unit,
     onRemove: () -> Unit,
     onAddSet: () -> Unit,
     onRemoveSet: () -> Unit,
@@ -109,6 +110,7 @@ fun ExerciseLog(
                     canLinkNext = canLinkNext,
                     canRemoveSet = exercise.sets.size > 1,
                     onInfo = onInfo,
+                    onSwap = onSwap.takeIf { !allDone },
                     onMoveUp = onMoveUp,
                     onMoveDown = onMoveDown,
                     onToggleSuperset = onToggleSuperset,
@@ -170,7 +172,10 @@ fun ExerciseLog(
                             },
                         )
                     }
-                    TextButton(onClick = onAddSet) { Text("Add set") }
+                    Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                        TextButton(onClick = onAddSet) { Text("Add set") }
+                        if (!allDone) TextButton(onClick = onSwap) { Text("Swap exercise") }
+                    }
                 }
             }
         }
@@ -186,6 +191,8 @@ private fun ExerciseMenu(
     canLinkNext: Boolean,
     canRemoveSet: Boolean,
     onInfo: () -> Unit,
+    /** Null once every set is done. */
+    onSwap: (() -> Unit)?,
     onMoveUp: () -> Unit,
     onMoveDown: () -> Unit,
     onToggleSuperset: () -> Unit,
@@ -195,6 +202,7 @@ private fun ExerciseMenu(
     var open by remember { mutableStateOf(false) }
     val actions = listOfNotNull(
         "How to do it" to onInfo,
+        onSwap?.let { "Swap exercise" to it },
         ("Move up" to onMoveUp).takeIf { canMoveUp },
         ("Move down" to onMoveDown).takeIf { canMoveDown },
         ((if (isSuperset) "Unlink superset" else "Superset with next") to onToggleSuperset).takeIf { canLinkNext || isSuperset },

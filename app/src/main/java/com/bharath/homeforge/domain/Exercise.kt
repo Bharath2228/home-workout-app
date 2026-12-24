@@ -254,4 +254,27 @@ object ExerciseLibrary {
         val harder = candidates.filter { it.level.ordinal > level.ordinal }.sortedBy { it.level.ordinal }
         return suitable + harder.take(MIN_POOL - suitable.size)
     }
+
+    /**
+     * What to do instead of [exercise] when it doesn't work out today: the same movement, so the same muscles.
+     * Those that suit [level] come first, harder ones last. [taken] are already in the workout.
+     * There are few lat exercises without a bar, so rows, which also train the lats, step in when none is left.
+     */
+    fun alternativesFor(
+        exercise: Exercise,
+        level: Level,
+        equipmentFree: Boolean,
+        pullUpBar: Boolean,
+        taken: Set<String>,
+    ): List<Exercise> {
+        fun options(movement: Movement) = all.filter {
+            it.movement == movement && it.name != exercise.name && it.name !in taken &&
+                (!equipmentFree || it.equipmentFree) && (pullUpBar || it.prop != PULL_UP_BAR)
+        }
+        val similar = options(exercise.movement).ifEmpty {
+            if (exercise.movement == Movement.VERTICAL_PULL) options(Movement.HORIZONTAL_PULL) else emptyList()
+        }
+        val (suitable, harder) = similar.partition { it.level.ordinal <= level.ordinal }
+        return suitable.sortedByDescending { it.level.ordinal } + harder.sortedBy { it.level.ordinal }
+    }
 }

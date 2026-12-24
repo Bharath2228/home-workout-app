@@ -18,6 +18,7 @@ data class ActiveExerciseSnapshot(
     val note: String?,
     val isSuperset: Boolean,
     val setDrafts: List<ActiveSetSnapshot>,
+    val setsBefore: Int = 0,
 )
 
 data class ActiveWorkoutSnapshot(
@@ -84,6 +85,7 @@ class ActiveWorkoutStore private constructor(context: Context) {
                             .putOpt("lastText", e.lastText)
                             .putOpt("note", e.note)
                             .put("isSuperset", e.isSuperset)
+                            .put("setsBefore", e.setsBefore)
                             .put(
                                 "setDrafts",
                                 JSONArray().apply {
@@ -131,6 +133,7 @@ class ActiveWorkoutStore private constructor(context: Context) {
                     lastText = e.optString("lastText", null),
                     note = e.optString("note", null),
                     isSuperset = e.optBoolean("isSuperset", false),
+                    setsBefore = e.optInt("setsBefore", 0),
                     setDrafts = e.getJSONArray("setDrafts").objects().map { set ->
                         ActiveSetSnapshot(
                             weight = set.getString("weight"),

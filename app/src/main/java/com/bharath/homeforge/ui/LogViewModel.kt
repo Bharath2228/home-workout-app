@@ -49,6 +49,7 @@ import com.bharath.homeforge.domain.GoalProfile
 import com.bharath.homeforge.domain.Level
 import com.bharath.homeforge.domain.LevelStatus
 import com.bharath.homeforge.domain.MeasurementType
+import com.bharath.homeforge.domain.Movement
 import com.bharath.homeforge.domain.PersonalRecords
 import com.bharath.homeforge.domain.PlannedExercise
 import com.bharath.homeforge.domain.Routine
@@ -87,11 +88,15 @@ class ExerciseDraft(
     val lastText: String?,
     val note: String?,
     sets: List<SetDraft>,
+    /** Sets already done of the exercise this one replaced, so circuits and supersets carry on in step. */
+    val setsBefore: Int = 0,
 ) {
     val sets = mutableStateListOf<SetDraft>().apply { addAll(sets) }
 
     /** True when this exercise is paired with the next one as a superset: no rest between them. */
     var isSuperset by mutableStateOf(false)
+
+    val setsDone: Int get() = setsBefore + sets.count { it.done }
 }
 
 class WorkoutDraft(
@@ -158,16 +163,32 @@ class WorkoutDraft(
             exercises.getOrNull(index)
         }
 
-    private val doneCounts get() = exercises.map { e -> e.sets.count { it.done } }
-    private val setCounts get() = exercises.map { it.sets.size }
+    private val doneCounts get() = exercises.map { it.setsDone }
+    private val setCounts get() = exercises.map { it.setsBefore + it.sets.size }
+
+    /**
+     * Puts [new] in the place of [old]. Sets already ticked stay, as their own exercise, ahead of the superset
+     * [old] was in so the pair stays together.
+     */
+    fun swap(old: ExerciseDraft, new: ExerciseDraft) {
+        val index = exercises.indexOf(old)
+        if (index < 0) return
+        new.isSuperset = old.isSuperset
+        exercises[index] = new
+        val done = old.sets.filter { it.done }
+        if (done.isEmpty()) return
+        var start = index
+        while (start > 0 && exercises[start - 1].isSuperset) start--
+        exercises.add(start, ExerciseDraft(old.id, old.planned.copy(sets = done.size), old.lastText, old.note, done, old.setsBefore))
+    }
 
     val rounds: Int get() = setCounts.maxOrNull() ?: 0
-    val round: Int get() = (current?.sets?.count { it.done } ?: (rounds - 1)) + 1
+    val round: Int get() = (current?.setsDone ?: (rounds - 1)) + 1
 
     /** How long to rest after a set of [exercise] that was just ticked. */
     fun restAfter(exercise: ExerciseDraft): Int = when {
         current == null -> 0
-        circuit -> Circuit.restSeconds(doneCounts, setCounts, exercise.sets.count { it.done })
+        circuit -> Circuit.restSeconds(doneCounts, setCounts, exercise.setsDone)
         // Only while the partner is really next: it may be finished, moved or removed.
         exercise.isSuperset && current === exercises.getOrNull(exercises.indexOf(exercise) + 1) -> 0
         else -> exercise.planned.restSeconds
@@ -416,6 +437,33 @@ class LogViewModel(app: Application) : AndroidViewModel(app) {
                 GoalProfile.reps(userPrefsRepo.userPrefs.value.goal, exercise.movement, 8..12, false)
             }
             draft.exercises += buildExercise(draft, exercise, level.setsFor(3), reps)
+            persistActiveWorkout()
+        }
+    }
+
+    /** Does [exercise] instead of what is left of [old], in this workout only. */
+    fun swapExercise(old: ExerciseDraft, exercise: Exercise) {
+        val draft = workout ?: return
+        viewModelScope.launch {
+            level = dao.observeLevelStatus(userPrefsRepo.userPrefs).first().level
+            val reps = when {
+                exercise.timed -> 30..45
+                // Weights keep the reps the plan has for this place. Bodyweight targets have grown with you.
+                exercise.rig != null && old.planned.exercise.rig != null -> old.planned.reps
+                else -> {
+                    val base = if (exercise.movement == Movement.CORE || exercise.movement == Movement.CONDITIONING) 10..15 else 8..12
+                    GoalProfile.reps(userPrefsRepo.userPrefs.value.goal, exercise.movement, base, false)
+                }
+            }
+            val left = old.sets.count { !it.done }
+            if (left == 0) return@launch
+            val new = buildExercise(
+                draft, exercise, left.coerceAtMost(old.planned.sets), reps, old.planned.restSeconds, old.setsDone,
+            )
+            if (workSet in old.sets) stopWork()
+            draft.swap(old, new)
+            // The notification at the end of a rest names the next exercise.
+            if (restRemaining > 0 && draft.pausedAt == null) scheduleRestAlarm()
             persistActiveWorkout()
         }
     }
@@ -677,6 +725,7 @@ class LogViewModel(app: Application) : AndroidViewModel(app) {
         reps: IntRange,
         /** From the planned workout, where a short version has shorter rests. Null for an exercise added by hand. */
         restSeconds: Int? = null,
+        setsBefore: Int = 0,
     ): ExerciseDraft {
         val history = pastResults(dao.recentSetsFor(exercise.name))[exercise.name].orEmpty()
         val suggestion = Adaptation.suggest(
@@ -705,6 +754,7 @@ class LogViewModel(app: Application) : AndroidViewModel(app) {
             lastText = lastText(Adaptation.workingSets(history.firstOrNull().orEmpty()), if (exercise.timed) "sec" else "reps"),
             note = suggestion.reason,
             sets = List(suggestion.sets) { SetDraft(weight?.let(::formatKg).orEmpty(), suggestion.reps.last.toString()) },
+            setsBefore = setsBefore,
         )
     }
 
@@ -788,6 +838,7 @@ class LogViewModel(app: Application) : AndroidViewModel(app) {
                         lastText = e.lastText,
                         note = e.note,
                         isSuperset = e.isSuperset,
+                        setsBefore = e.setsBefore,
                         setDrafts = e.sets.map { s -> ActiveSetSnapshot(s.weight, s.reps, s.done, s.difficulty?.name) },
                     )
                 },
@@ -827,6 +878,7 @@ class LogViewModel(app: Application) : AndroidViewModel(app) {
                     SetDraft(s.weight, s.reps, s.difficulty?.let { d -> runCatching { Difficulty.valueOf(d) }.getOrNull() })
                         .apply { done = s.done }
                 },
+                setsBefore = e.setsBefore,
             )
             exerciseDraft.isSuperset = e.isSuperset
             draft.exercises += exerciseDraft

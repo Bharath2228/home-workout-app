@@ -8,6 +8,7 @@ import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.lazy.LazyColumn
@@ -40,6 +41,7 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import com.bharath.homeforge.domain.Exercise
 import com.bharath.homeforge.domain.ExerciseLibrary
+import com.bharath.homeforge.domain.Level
 import com.bharath.homeforge.domain.Movement
 
 @Composable
@@ -151,34 +153,7 @@ fun ExercisePicker(noEquipment: Boolean, onPick: (Exercise) -> Unit, onDismiss: 
                         verticalArrangement = Arrangement.spacedBy(4.dp),
                     ) {
                         items(filteredExercises) { exercise ->
-                            Surface(
-                                modifier = Modifier
-                                    .fillMaxWidth()
-                                    .clip(RoundedCornerShape(10.dp))
-                                    .clickable { onPick(exercise) },
-                                color = MaterialTheme.colorScheme.surfaceContainerHighest.copy(alpha = 0.35f),
-                                shape = RoundedCornerShape(10.dp),
-                            ) {
-                                Row(
-                                    Modifier.padding(8.dp),
-                                    verticalAlignment = Alignment.CenterVertically,
-                                    horizontalArrangement = Arrangement.spacedBy(12.dp),
-                                ) {
-                                    ExerciseThumbnail(exercise)
-                                    Column(Modifier.weight(1f)) {
-                                        Text(
-                                            text = exercise.name,
-                                            style = MaterialTheme.typography.bodyMedium,
-                                            fontWeight = FontWeight.SemiBold,
-                                        )
-                                        Text(
-                                            text = listOfNotNull(exercise.movement.label, exercise.prop?.let { "needs $it" }).joinToString(", "),
-                                            style = MaterialTheme.typography.bodySmall,
-                                            color = MaterialTheme.colorScheme.onSurfaceVariant,
-                                        )
-                                    }
-                                }
-                            }
+                            ExerciseOption(exercise, onPick)
                         }
                     }
                 }
@@ -187,5 +162,66 @@ fun ExercisePicker(noEquipment: Boolean, onPick: (Exercise) -> Unit, onDismiss: 
         confirmButton = {
             TextButton(onClick = onDismiss) { Text("Close") }
         },
+    )
+}
+
+/** One exercise to choose, with its picture. */
+@Composable
+private fun ExerciseOption(exercise: Exercise, onPick: (Exercise) -> Unit, detail: String = exercise.movement.label) {
+    Surface(
+        modifier = Modifier
+            .fillMaxWidth()
+            .clip(RoundedCornerShape(10.dp))
+            .clickable { onPick(exercise) },
+        color = MaterialTheme.colorScheme.surfaceContainerHighest.copy(alpha = 0.35f),
+        shape = RoundedCornerShape(10.dp),
+    ) {
+        Row(
+            Modifier.padding(8.dp),
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(12.dp),
+        ) {
+            ExerciseThumbnail(exercise)
+            Column(Modifier.weight(1f)) {
+                Text(
+                    text = exercise.name,
+                    style = MaterialTheme.typography.bodyMedium,
+                    fontWeight = FontWeight.SemiBold,
+                )
+                Text(
+                    text = (listOf(detail) + listOfNotNull(exercise.prop?.let { "needs $it" })).joinToString(", "),
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                )
+            }
+        }
+    }
+}
+
+/** Exercises for the same muscles as [name], for when it can't be done today. */
+@Composable
+fun SwapDialog(name: String, options: List<Exercise>, level: Level, onPick: (Exercise) -> Unit, onDismiss: () -> Unit) {
+    AlertDialog(
+        onDismissRequest = onDismiss,
+        title = { Text("Instead of $name", style = MaterialTheme.typography.titleLarge) },
+        text = {
+            Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
+                Text(
+                    if (options.isEmpty()) {
+                        "There is no similar exercise left that fits your equipment."
+                    } else {
+                        "These work the same muscles. Your plan stays as it is."
+                    },
+                    style = MaterialTheme.typography.bodyMedium,
+                )
+                LazyColumn(Modifier.heightIn(max = 380.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                    items(options, key = { it.name }) { exercise ->
+                        val load = exercise.rig?.label ?: if (exercise.equipmentFree) "Bodyweight" else "Barbell"
+                        ExerciseOption(exercise, onPick, if (exercise.level > level) "$load, harder" else load)
+                    }
+                }
+            }
+        },
+        confirmButton = { TextButton(onClick = onDismiss) { Text("Cancel") } },
     )
 }
