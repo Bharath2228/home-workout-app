@@ -1,8 +1,13 @@
 package com.bharath.homeforge.ui.screens
 
+import com.bharath.homeforge.ui.parseDecimal
+import androidx.compose.ui.platform.LocalContext
+import com.bharath.homeforge.data.HealthSync
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.ExperimentalLayoutApi
+import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
@@ -44,6 +49,7 @@ import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewmodel.compose.viewModel
 import com.bharath.homeforge.data.LoggedSet
+import com.bharath.homeforge.data.kcal
 import com.bharath.homeforge.data.WorkoutSession
 import com.bharath.homeforge.domain.ExerciseLibrary
 import com.bharath.homeforge.domain.Split
@@ -58,11 +64,15 @@ import com.bharath.homeforge.ui.theme.TagPill
 import java.text.SimpleDateFormat
 import java.util.Date
 import java.util.Locale
+import kotlin.math.roundToInt
 
 @Composable
 fun HistoryScreen(onBack: () -> Unit, vm: HistoryViewModel = viewModel()) {
     val sessions by vm.sessions.collectAsStateWithLifecycle()
     val sets by vm.sets.collectAsStateWithLifecycle()
+    val measurements by vm.measurements.collectAsStateWithLifecycle()
+    val context = LocalContext.current
+    val savedKg = remember(measurements) { HealthSync.savedBodyWeight(context) }
     val setsBySession = remember(sets) { sets.groupBy { it.sessionId } }
     var expandedId by rememberSaveable { mutableStateOf<Long?>(null) }
     var pendingDelete by remember { mutableStateOf<WorkoutSession?>(null) }
@@ -83,9 +93,12 @@ fun HistoryScreen(onBack: () -> Unit, vm: HistoryViewModel = viewModel()) {
                 verticalArrangement = Arrangement.spacedBy(12.dp),
             ) {
                 items(sessions, key = { it.id }) { session ->
+                    val done = setsBySession[session.id].orEmpty()
+                    val kcal = remember(session, done, measurements) { session.kcal(done, measurements, savedKg)?.roundToInt() }
                     SessionCard(
                         session = session,
-                        sets = setsBySession[session.id].orEmpty().sortedBy { it.id },
+                        sets = done.sortedBy { it.id },
+                        kcal = kcal,
                         expanded = expandedId == session.id,
                         onToggle = { expandedId = if (expandedId == session.id) null else session.id },
                         onDelete = { pendingDelete = session },
@@ -129,10 +142,12 @@ fun HistoryScreen(onBack: () -> Unit, vm: HistoryViewModel = viewModel()) {
     }
 }
 
+@OptIn(ExperimentalLayoutApi::class)
 @Composable
 private fun SessionCard(
     session: WorkoutSession,
     sets: List<LoggedSet>,
+    kcal: Int?,
     expanded: Boolean,
     onToggle: () -> Unit,
     onDelete: () -> Unit,
@@ -163,10 +178,10 @@ private fun SessionCard(
                         color = MaterialTheme.colorScheme.onSurfaceVariant,
                     )
 
-                    Row(
+                    FlowRow(
                         modifier = Modifier.padding(top = 4.dp),
                         horizontalArrangement = Arrangement.spacedBy(6.dp),
-                        verticalAlignment = Alignment.CenterVertically,
+                        verticalArrangement = Arrangement.spacedBy(6.dp),
                     ) {
                         TagPill(
                             text = setsText(sets.size),
@@ -177,6 +192,7 @@ private fun SessionCard(
                             color = MaterialTheme.colorScheme.secondary,
                             icon = Icons.Filled.Timer,
                         )
+                        if (kcal != null) TagPill(text = "$kcal kcal", color = MaterialTheme.colorScheme.secondary)
                         if (session.warmUpDone) {
                             TagPill(
                                 text = "Warmed up",
@@ -219,6 +235,8 @@ private fun SetEditRow(
     onSave: (LoggedSet, Double?, Int) -> Unit,
     onDelete: (LoggedSet) -> Unit,
 ) {
+    // A set saved without its weight can still get one.
+    val loaded = set.weightKg != null || ExerciseLibrary.find(set.exerciseName)?.rig != null
     var weight by remember(set) { mutableStateOf(set.weightKg?.let(::formatKg).orEmpty()) }
     var reps by remember(set) { mutableStateOf(set.reps.toString()) }
 
@@ -235,7 +253,7 @@ private fun SetEditRow(
             )
 
             Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                if (set.weightKg != null) {
+                if (loaded) {
                     OutlinedTextField(
                         value = weight,
                         onValueChange = { weight = it },
@@ -257,13 +275,14 @@ private fun SetEditRow(
                     shape = RoundedCornerShape(8.dp),
                     colors = OutlinedTextFieldDefaults.colors(focusedBorderColor = MaterialTheme.colorScheme.primary),
                 )
+                val newReps = reps.toIntOrNull()
+                val newWeight = parseDecimal(weight)
+                val weightOk = !loaded || newWeight != null
                 OutlinedButton(
+                    enabled = newReps != null && newReps > 0 && weightOk,
                     onClick = {
-                        val newReps = reps.toIntOrNull()
-                        val newWeight = weight.replace(',', '.').toDoubleOrNull()
-                        val weightOk = set.weightKg == null || newWeight != null
                         if (newReps != null && newReps > 0 && weightOk) {
-                            onSave(set, if (set.weightKg == null) null else newWeight, newReps)
+                            onSave(set, if (loaded) newWeight else null, newReps)
                         }
                     },
                     shape = RoundedCornerShape(8.dp),

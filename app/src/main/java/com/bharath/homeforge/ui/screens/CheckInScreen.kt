@@ -97,9 +97,16 @@ fun CheckInScreen(onBack: () -> Unit, vm: CheckInViewModel = viewModel()) {
                 }
             }
             item {
-                StatStrip(listOf("${review.minutes}" to "Minutes", "${review.sets}" to "Sets", "${review.volumeKg.roundToInt()}" to "Kg lifted"))
+                StatStrip(
+                    listOfNotNull(
+                        "${review.minutes}" to "Minutes",
+                        review.kcal?.let { "$it" to "Kcal" },
+                        "${review.sets}" to "Sets",
+                        "${review.volumeKg.roundToInt()}" to "Kg lifted",
+                    ),
+                )
             }
-            volumeText(review)?.let { item { Text(it, style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant) } }
+            volumeText(review, inProgress = shown == thisWeek)?.let { item { Text(it, style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant) } }
             item { ReviewCard("Average weight", listOf(weightText(review))) }
             item {
                 ReviewCard("New records", review.records.map(::recordText).ifEmpty { listOf("None this week.") })
@@ -160,10 +167,12 @@ private fun workoutsText(review: WeekReview): String = when {
     else -> "${review.workouts} workouts"
 }
 
-private fun volumeText(review: WeekReview): String? {
+/** A week that isn't over always looks lighter than a full one, so that is left out. */
+private fun volumeText(review: WeekReview, inProgress: Boolean): String? {
     val before = review.previousVolumeKg?.takeIf { it > 0 } ?: return null
     val percent = ((review.volumeKg / before - 1) * 100).roundToInt()
     return when {
+        percent < 0 && inProgress -> null
         percent > 0 -> "$percent% more weight lifted than the week before."
         percent < 0 -> "${-percent}% less weight lifted than the week before."
         else -> "The same weight lifted as the week before."

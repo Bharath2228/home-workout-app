@@ -1,5 +1,8 @@
 package com.bharath.homeforge.ui.screens
 
+import com.bharath.homeforge.ui.parseDecimal
+import androidx.compose.ui.platform.LocalContext
+import com.bharath.homeforge.data.HealthSync
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
@@ -49,6 +52,11 @@ import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewmodel.compose.viewModel
+import com.bharath.homeforge.data.WorkoutSession
+import com.bharath.homeforge.data.epochDayOf
+import com.bharath.homeforge.data.kcal
+import com.bharath.homeforge.domain.WeeklyReview
+import kotlin.math.roundToInt
 import com.bharath.homeforge.data.LoggedSet
 import com.bharath.homeforge.data.Measurement
 import com.bharath.homeforge.data.SessionPoint
@@ -86,7 +94,6 @@ fun ProgressScreen(onOpenHistory: () -> Unit, onOpenCheckIn: () -> Unit, vm: Pro
     val sets by vm.sets.collectAsStateWithLifecycle()
     val sessions by vm.sessions.collectAsStateWithLifecycle()
     val measurements by vm.measurements.collectAsStateWithLifecycle()
-    val sessionCount by vm.sessionCount.collectAsStateWithLifecycle()
     val warnings by vm.warnings.collectAsStateWithLifecycle()
     var mode by rememberSaveable { mutableStateOf(MODE_LIFTS) }
 
@@ -99,6 +106,11 @@ fun ProgressScreen(onOpenHistory: () -> Unit, onOpenCheckIn: () -> Unit, vm: Pro
     val streak = Streaks.weeklyStreak(workoutDays, today)
     val thisWeek = Streaks.workoutsThisWeek(workoutDays, today)
 
+    val context = LocalContext.current
+    val calories = remember(sessions, sets, measurements, today) {
+        calorieTotals(sessions, sets, measurements, HealthSync.savedBodyWeight(context), today)
+    }
+
     // Part of both lists, so the header scrolls away and leaves the room to the charts.
     val header: LazyListScope.() -> Unit = {
         item {
@@ -110,11 +122,24 @@ fun ProgressScreen(onOpenHistory: () -> Unit, onOpenCheckIn: () -> Unit, vm: Pro
         item {
             StatStrip(
                 listOf(
-                    "$sessionCount" to "Workouts",
+                    "${workoutDays.size}" to "Workouts",
                     "$thisWeek" to "This week",
                     weeksText(streak) to "Streak",
                 ),
             )
+        }
+        if (calories != null) {
+            item {
+                Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                    Text("Calories burned in workouts", style = MaterialTheme.typography.titleMedium)
+                    StatStrip(listOf("${calories.thisWeek}" to "This week", "${calories.lastWeek}" to "Last week", "${calories.total}" to "In total"))
+                    Text(
+                        "Estimates, on top of what you burn at rest.",
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    )
+                }
+            }
         }
         if (warnings.isNotEmpty()) item { WarningsCard(warnings) }
         item { Segmented(listOf(MODE_LIFTS to "Lifts", MODE_BODY to "Body", MODE_PHOTOS to "Photos"), mode, { mode = it }) }
@@ -125,6 +150,26 @@ fun ProgressScreen(onOpenHistory: () -> Unit, onOpenCheckIn: () -> Unit, vm: Pro
         MODE_PHOTOS -> PhotosPanel(header)
         else -> BodyPanel(measurements, header, onAdd = vm::addMeasurement, onDelete = vm::deleteMeasurement)
     }
+}
+
+private class CalorieTotals(val thisWeek: Int, val lastWeek: Int, val total: Int)
+
+/** Null when there is no workout yet, or no body weight to work it out from. */
+private fun calorieTotals(
+    sessions: List<WorkoutSession>,
+    sets: List<LoggedSet>,
+    measurements: List<Measurement>,
+    savedKg: Double?,
+    today: Long,
+): CalorieTotals? {
+    val bySession = sets.groupBy { it.sessionId }
+    val burned = sessions.mapNotNull { session ->
+        session.kcal(bySession[session.id].orEmpty(), measurements, savedKg)?.let { epochDayOf(session.startedAt) to it }
+    }
+    if (burned.isEmpty()) return null
+    val monday = WeeklyReview.mondayOf(today)
+    fun sum(days: LongRange) = burned.filter { it.first in days }.sumOf { it.second }.roundToInt()
+    return CalorieTotals(sum(monday..monday + 6), sum(monday - 7..monday - 1), burned.sumOf { it.second }.roundToInt())
 }
 
 private fun weeksText(weeks: Int): String = if (weeks == 1) "1 wk" else "$weeks wks"
@@ -297,7 +342,7 @@ private fun BodyPanel(
                         )
                         Button(
                             onClick = {
-                                val value = input.replace(',', '.').toDoubleOrNull()
+                                val value = parseDecimal(input)
                                 if (value == null || value < type.min || value > type.max) {
                                     error = "Enter ${formatKg(type.min)} to ${formatKg(type.max)} ${type.unit}."
                                 } else {
@@ -442,7 +487,9 @@ private fun LineChart(values: List<Float>) {
             )
             drawPath(path, color, style = Stroke(width = 3.dp.toPx()))
         }
-        values.indices.forEach {
+        // Packed dots would hide the line, so a long history only marks the latest value.
+        val roomy = values.size == 1 || w / (values.size - 1) >= 12.dp.toPx()
+        (if (roomy) values.indices else values.lastIndex..values.lastIndex).forEach {
             val p = point(it)
             drawCircle(ring, radius = 5.dp.toPx(), center = p)
             drawCircle(color, radius = 3.5.dp.toPx(), center = p)

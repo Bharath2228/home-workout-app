@@ -53,7 +53,7 @@ fun ExercisePicker(noEquipment: Boolean, onPick: (Exercise) -> Unit, onDismiss: 
         "Pull" -> movement in listOf(Movement.HORIZONTAL_PULL, Movement.VERTICAL_PULL, Movement.BICEP)
         "Legs" -> movement in listOf(Movement.SQUAT, Movement.HINGE, Movement.LUNGE, Movement.CALF)
         "Arms" -> movement in listOf(Movement.BICEP, Movement.TRICEP)
-        "Shoulders" -> movement == Movement.SHOULDER_ISOLATION
+        "Shoulders" -> movement in listOf(Movement.VERTICAL_PUSH, Movement.SHOULDER_ISOLATION)
         "Core" -> movement == Movement.CORE
         "Cardio" -> movement == Movement.CONDITIONING
         else -> true

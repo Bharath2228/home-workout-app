@@ -21,6 +21,7 @@ fun reviewWeek(
     sets: List<LoggedSet>,
     measurements: List<Measurement>,
     prefs: UserPrefs,
+    savedKg: Double?,
 ): WeekReview {
     val bySession = sets.groupBy { it.sessionId }
     return WeeklyReview.build(
@@ -31,6 +32,7 @@ fun reviewWeek(
                 epochDay = epochDayOf(session.startedAt),
                 minutes = ((session.endedAt - session.startedAt) / 60_000.0).roundToInt(),
                 efforts = bySession[session.id].orEmpty().map { Effort(it.exerciseName, it.weightKg, it.reps) },
+                kcal = session.kcal(bySession[session.id].orEmpty(), measurements, savedKg),
                 extra = session.splitName == Split.CORE_DAY.name,
             )
         },

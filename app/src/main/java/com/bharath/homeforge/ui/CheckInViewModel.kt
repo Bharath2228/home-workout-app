@@ -1,5 +1,6 @@
 package com.bharath.homeforge.ui
 
+import com.bharath.homeforge.data.HealthSync
 import android.app.Application
 import androidx.lifecycle.AndroidViewModel
 import androidx.lifecycle.viewModelScope
@@ -24,11 +25,12 @@ data class CheckInData(
     val sets: List<LoggedSet>,
     val measurements: List<Measurement>,
     val prefs: UserPrefs,
+    val savedKg: Double?,
 ) {
     /** Monday of the first week with a workout. */
     val firstWeek: Long? = sessions.minOfOrNull { it.startedAt }?.let { WeeklyReview.mondayOf(epochDayOf(it)) }
 
-    fun review(weekStart: Long): WeekReview = reviewWeek(weekStart, sessions, sets, measurements, prefs)
+    fun review(weekStart: Long): WeekReview = reviewWeek(weekStart, sessions, sets, measurements, prefs, savedKg)
 }
 
 class CheckInViewModel(app: Application) : AndroidViewModel(app) {
@@ -37,6 +39,8 @@ class CheckInViewModel(app: Application) : AndroidViewModel(app) {
 
     /** Null until loaded. */
     val data: StateFlow<CheckInData?> = combine(
-        dao.observeSessions(), dao.observeAllSets(), dao.observeMeasurements(), UserPrefsRepository.get(app).userPrefs, ::CheckInData,
-    ).stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), null)
+        dao.observeSessions(), dao.observeAllSets(), dao.observeMeasurements(), UserPrefsRepository.get(app).userPrefs,
+    ) { sessions, sets, measurements, prefs ->
+        CheckInData(sessions, sets, measurements, prefs, HealthSync.savedBodyWeight(app))
+    }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), null)
 }

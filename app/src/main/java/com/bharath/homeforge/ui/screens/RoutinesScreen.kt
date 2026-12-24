@@ -1,5 +1,8 @@
 package com.bharath.homeforge.ui.screens
 
+import com.bharath.homeforge.domain.WorkoutShaper
+import com.bharath.homeforge.domain.Routine
+import com.bharath.homeforge.domain.Adaptation
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
@@ -64,10 +67,11 @@ fun RoutinesScreen(
     val schedule by vm.schedule.collectAsStateWithLifecycle()
     val levelStatus by vm.levelStatus.collectAsStateWithLifecycle()
     val customWorkouts by vm.customWorkouts.collectAsStateWithLifecycle()
+    val past by vm.past.collectAsStateWithLifecycle()
     val nextDay = schedule.nextDayIndex
 
     val program = userPrefs.program
-    var chosenTab by rememberSaveable(program) { mutableStateOf<Int?>(null) }
+    var chosenTab by rememberSaveable(program, schedule.nextDayIndex) { mutableStateOf<Int?>(null) }
     var picking by remember { mutableStateOf(false) }
     var visualPlateTarget by remember { mutableStateOf<Pair<Rig, Double>?>(null) }
 
@@ -82,7 +86,10 @@ fun RoutinesScreen(
         userPrefs.goal,
         levelStatus.level,
         userPrefs.noEquipment,
-    )
+        userPrefs.pullUpBar,
+    ).let { plan ->
+        plan.copy(items = plan.items.map { Adaptation.adapt(it, equipment, past[it.exercise.name].orEmpty(), levelStatus.level.startFactor) })
+    }
 
     LazyColumn(
         modifier = Modifier.fillMaxSize(),
@@ -98,9 +105,9 @@ fun RoutinesScreen(
         item { DayChips(program, tab, nextDay, { chosenTab = it }) }
         item {
             Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
-                Text(PlanHelper.focusText(active.split, active.dayIndex), style = MaterialTheme.typography.bodyLarge)
+                Text(PlanHelper.focusText(routine.items.map { it.exercise.movement }), style = MaterialTheme.typography.bodyLarge)
                 Text(
-                    "${routine.items.size} exercises, about ${RoutineGenerator.estimatedMinutes(routine)} min",
+                    "${routine.items.size} exercises, about ${plannedMinutes(routine, userPrefs.circuit)} min",
                     style = MaterialTheme.typography.bodyMedium,
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                 )
@@ -162,7 +169,7 @@ fun RoutinesScreen(
         }
         items(customWorkouts, key = { it.id }) { workout ->
             val minutes = remember(workout, equipment, userPrefs, levelStatus.level) {
-                RoutineGenerator.estimatedMinutes(workout.toRoutine(equipment, userPrefs.goal, levelStatus.level))
+                plannedMinutes(workout.toRoutine(equipment, userPrefs.goal, levelStatus.level), userPrefs.circuit)
             }
             Plate(Modifier.fillMaxWidth(), onClick = { onEditWorkout(workout.id) }) {
                 Row(
@@ -270,3 +277,7 @@ private fun ExerciseLine(
         }
     }
 }
+
+/** The same length Today shows: circuits rest less. */
+private fun plannedMinutes(routine: Routine, circuit: Boolean): Int =
+    WorkoutShaper.estimatedMinutes(WorkoutShaper.shape(routine, null, circuit), circuit)

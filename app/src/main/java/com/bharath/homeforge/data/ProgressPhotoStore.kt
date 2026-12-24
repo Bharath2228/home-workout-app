@@ -1,5 +1,8 @@
 package com.bharath.homeforge.data
 
+import java.time.format.DateTimeFormatter
+import java.time.ZoneId
+import java.time.LocalDateTime
 import android.content.Context
 import android.graphics.Bitmap
 import android.graphics.BitmapFactory
@@ -50,9 +53,8 @@ class ProgressPhotoStore private constructor(private val context: Context) {
 
         val size = BitmapFactory.Options().apply { inJustDecodeBounds = true }
         read { BitmapFactory.decodeStream(it, null, size) }
-        val degrees = runCatching {
-            read { ExifInterface(it).getAttributeInt(ExifInterface.TAG_ORIENTATION, ExifInterface.ORIENTATION_NORMAL) }
-        }.getOrDefault(ExifInterface.ORIENTATION_NORMAL).let {
+        val exif = runCatching { read { ExifInterface(it) } }.getOrNull()
+        val degrees = (exif?.getAttributeInt(ExifInterface.TAG_ORIENTATION, ExifInterface.ORIENTATION_NORMAL)).let {
             when (it) {
                 ExifInterface.ORIENTATION_ROTATE_90 -> 90f
                 ExifInterface.ORIENTATION_ROTATE_180 -> 180f
@@ -65,7 +67,10 @@ class ProgressPhotoStore private constructor(private val context: Context) {
         val upright = if (degrees == 0f) raw else Bitmap.createBitmap(raw, 0, 0, raw.width, raw.height, Matrix().apply { postRotate(degrees) }, true)
 
         folder.mkdirs()
-        val time = System.currentTimeMillis()
+        // An older picture from the gallery belongs on the day it was taken.
+        val now = System.currentTimeMillis()
+        var time = exif?.getAttribute(ExifInterface.TAG_DATETIME_ORIGINAL)?.let(::takenAt)?.takeIf { it in 1..now } ?: now
+        while (File(folder, "$time.jpg").exists()) time++
         // Written under another name first, so a failure never leaves half a photo in the list.
         val partial = File(folder, "$time.part")
         partial.outputStream().use { upright.compress(Bitmap.CompressFormat.JPEG, 88, it) }
@@ -85,6 +90,12 @@ class ProgressPhotoStore private constructor(private val context: Context) {
 
     companion object {
         private const val MAX_SIDE = 1600
+
+        /** Reads the date a camera writes into its pictures, such as "2026:12:24 18:30:00". */
+        fun takenAt(text: String): Long? = runCatching {
+            LocalDateTime.parse(text.trim(), DateTimeFormatter.ofPattern("yyyy:MM:dd HH:mm:ss"))
+                .atZone(ZoneId.systemDefault()).toInstant().toEpochMilli()
+        }.getOrNull()
 
         /** The power of two that shrinks a picture to no less than [target] on its longer side. */
         fun sampleSize(width: Int, height: Int, target: Int): Int {

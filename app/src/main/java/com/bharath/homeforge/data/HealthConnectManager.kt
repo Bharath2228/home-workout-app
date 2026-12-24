@@ -25,7 +25,7 @@ import java.time.ZoneId
 import java.time.ZoneOffset
 import java.time.temporal.ChronoUnit
 
-class SessionWithSets(val session: WorkoutSession, val sets: List<LoggedSet>)
+class SessionWithSets(val session: WorkoutSession, val sets: List<LoggedSet>, val bodyWeightKg: Double? = null)
 
 class HealthConnectManager(private val context: Context) {
 
@@ -44,8 +44,8 @@ class HealthConnectManager(private val context: Context) {
         sdkStatus() == HealthConnectClient.SDK_AVAILABLE &&
             client().permissionController.getGrantedPermissions().containsAll(permissions)
 
-    /** Writes each workout, plus an estimated calorie record when [bodyWeightKg] is known. */
-    suspend fun writeSessions(sessions: List<SessionWithSets>, bodyWeightKg: Double?) {
+    /** Writes each workout, plus an estimated calorie record when the body weight is known. */
+    suspend fun writeSessions(sessions: List<SessionWithSets>) {
         if (sessions.isEmpty()) return
         // An ever-increasing version lets a re-sync overwrite the earlier record after an edit.
         val version = System.currentTimeMillis()
@@ -53,9 +53,10 @@ class HealthConnectManager(private val context: Context) {
         sessions.forEach { item ->
             val window = windowFor(item.session)
             records += sessionRecord(item, window, version)
-            if (bodyWeightKg != null) records += caloriesRecord(item, window, bodyWeightKg, version)
+            item.bodyWeightKg?.let { records += caloriesRecord(item, window, it, version) }
         }
-        client().insertRecords(records)
+        // Health Connect refuses very large batches.
+        records.chunked(MAX_BATCH).forEach { client().insertRecords(it) }
     }
 
     suspend fun deleteSession(sessionId: Long) {
@@ -72,18 +73,26 @@ class HealthConnectManager(private val context: Context) {
         )
     }
 
-    suspend fun writeWeight(kg: Double) {
-        val now = Instant.now()
+    /** [time] identifies the weigh-in, so deleting it in the app can remove it here too. */
+    suspend fun writeWeight(kg: Double, time: Long) {
+        val now = Instant.ofEpochMilli(time)
         client().insertRecords(
             listOf(
                 WeightRecord(
                     time = now,
                     zoneOffset = ZoneId.systemDefault().rules.getOffset(now),
                     weight = Mass.kilograms(kg),
+                    metadata = Metadata(clientRecordId = weightId(time)),
                 ),
             ),
         )
     }
+
+    suspend fun deleteWeight(time: Long) {
+        client().deleteRecords(WeightRecord::class, recordIdsList = emptyList(), clientRecordIdsList = listOf(weightId(time)))
+    }
+
+    private fun weightId(time: Long) = "homeforge-weight-$time"
 
     suspend fun countFromThisAppLast30Days(): Int {
         val now = Instant.now()
@@ -220,6 +229,7 @@ class HealthConnectManager(private val context: Context) {
         }
 
     companion object {
+        private const val MAX_BATCH = 500
         const val PROVIDER_PACKAGE = "com.google.android.apps.healthdata"
     }
 }

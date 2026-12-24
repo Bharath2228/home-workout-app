@@ -46,4 +46,10 @@ class FormatTest {
         assertEquals("1 h 00 min", durationText(60 * 60_000L))
         assertEquals("1 h 05 min", durationText(65 * 60_000L))
     }
+
+    @Test
+    fun onlyRealNumbersAreAccepted() {
+        assertEquals(7.5, parseDecimal(" 7,5 ")!!, 0.0)
+        listOf("", "NaN", "Infinity", "-5", "abc").forEach { org.junit.Assert.assertNull(it, parseDecimal(it)) }
+    }
 }

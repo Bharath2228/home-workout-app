@@ -111,9 +111,6 @@ abstract class WorkoutDao {
     @Query("SELECT * FROM measurements ORDER BY time")
     abstract fun observeMeasurements(): Flow<List<Measurement>>
 
-    @Query("SELECT COUNT(*) FROM sessions")
-    abstract fun observeSessionCount(): Flow<Int>
-
     /** Completed workouts that count toward your level. The optional core day is an extra and doesn't. */
     @Query("SELECT COUNT(*) FROM sessions WHERE splitName != 'CORE_DAY'")
     abstract fun observeWorkoutCount(): Flow<Int>

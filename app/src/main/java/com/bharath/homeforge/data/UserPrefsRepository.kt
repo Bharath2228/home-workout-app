@@ -29,7 +29,7 @@ data class UserPrefs(
     val reminderMinute: Int = 0,
     val themeMode: ThemeMode = ThemeMode.SYSTEM,
     /** Seconds without a touch before the screen dims during a workout. 0 never dims. */
-    val dimAfterSeconds: Int = 30,
+    val dimAfterSeconds: Int = 10,
     /** Your weight when you set the target, so progress can be measured from it. */
     val startWeightKg: Double? = null,
     val targetWeightKg: Double? = null,
@@ -39,7 +39,9 @@ data class UserPrefs(
     /** Go round all exercises instead of finishing one before the next. */
     val circuit: Boolean = false,
     /** A notification on Sunday evening with the week's check-in. */
-    val weeklyCheckIn: Boolean = true,
+    val weeklyCheckIn: Boolean = false,
+    /** Plans only use pull-ups and hangs when there is a bar for them. */
+    val pullUpBar: Boolean = false,
 )
 
 class UserPrefsRepository private constructor(context: Context) {
@@ -73,6 +75,7 @@ class UserPrefsRepository private constructor(context: Context) {
             .putBoolean(KEY_VOICE, updated.voiceCues)
             .putBoolean(KEY_CIRCUIT, updated.circuit)
             .putBoolean(KEY_CHECK_IN, updated.weeklyCheckIn)
+            .putBoolean(KEY_PULL_UP_BAR, updated.pullUpBar)
             .apply()
     }
 
@@ -122,6 +125,7 @@ class UserPrefsRepository private constructor(context: Context) {
             voiceCues = store.getBoolean(KEY_VOICE, defaults.voiceCues),
             circuit = store.getBoolean(KEY_CIRCUIT, defaults.circuit),
             weeklyCheckIn = store.getBoolean(KEY_CHECK_IN, defaults.weeklyCheckIn),
+            pullUpBar = store.getBoolean(KEY_PULL_UP_BAR, defaults.pullUpBar),
         )
     }
 
@@ -140,13 +144,14 @@ class UserPrefsRepository private constructor(context: Context) {
         private const val KEY_HOUR = "reminder_hour"
         private const val KEY_MINUTE = "reminder_minute"
         private const val KEY_THEME = "theme_mode"
-        private const val KEY_DIM = "dim_after_seconds"
+        private const val KEY_DIM = "dim_after" // The old key held a 30 second default nobody chose.
         private const val KEY_START_WEIGHT = "start_weight_kg"
         private const val KEY_TARGET_WEIGHT = "target_weight_kg"
         private const val KEY_HEIGHT = "height_cm"
         private const val KEY_VOICE = "voice_cues"
         private const val KEY_CIRCUIT = "circuit"
-        private const val KEY_CHECK_IN = "weekly_check_in"
+        private const val KEY_CHECK_IN = "weekly_check_in_wanted" // The old key was on by default.
+        private const val KEY_PULL_UP_BAR = "pull_up_bar"
 
         @Volatile
         private var instance: UserPrefsRepository? = null

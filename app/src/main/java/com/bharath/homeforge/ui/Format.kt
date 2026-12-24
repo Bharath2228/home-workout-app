@@ -12,7 +12,7 @@ fun formatDuration(totalSeconds: Long): String {
 }
 
 /** Reads a number typed with either a dot or a comma as the decimal mark. */
-fun parseDecimal(text: String): Double? = text.trim().replace(',', '.').toDoubleOrNull()
+fun parseDecimal(text: String): Double? = text.trim().replace(',', '.').toDoubleOrNull()?.takeIf { it.isFinite() && it >= 0 }
 
 /** "1 set", "3 sets". */
 fun setsText(count: Int): String = if (count == 1) "1 set" else "$count sets"

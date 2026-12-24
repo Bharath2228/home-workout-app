@@ -59,7 +59,7 @@ fun PlateCalculatorDialog(
         LoadCalculator.achievableWeights(equipment, rig)
     }
     var currentWeight by remember(initialWeightKg) {
-        mutableDoubleStateOf(if (initialWeightKg in achievable) initialWeightKg else achievable.firstOrNull() ?: initialWeightKg)
+        mutableDoubleStateOf(LoadCalculator.snap(equipment, rig, initialWeightKg))
     }
 
     val plates = remember(equipment, rig, currentWeight) {

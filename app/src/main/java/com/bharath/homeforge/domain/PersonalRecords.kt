@@ -8,7 +8,7 @@ object PersonalRecords {
     fun score(effort: Effort): Double =
         if (effort.weightKg == null) effort.reps.toDouble() else estimated1RM(effort.weightKg, effort.reps)
 
-    fun estimated1RM(weightKg: Double, reps: Int): Double = weightKg * (1 + reps / 30.0)
+    fun estimated1RM(weightKg: Double, reps: Int): Double = if (reps <= 1) weightKg * reps else weightKg * (1 + reps / 30.0)
 
     fun best(efforts: List<Effort>): Effort? = efforts.maxByOrNull { score(it) }
 

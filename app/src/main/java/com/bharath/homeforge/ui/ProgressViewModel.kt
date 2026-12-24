@@ -32,9 +32,6 @@ class ProgressViewModel(app: Application) : AndroidViewModel(app) {
     val warnings: StateFlow<List<String>> = dao.observeReadiness()
         .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), emptyList())
 
-    val sessionCount: StateFlow<Int> = dao.observeSessionCount()
-        .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), 0)
-
     fun addMeasurement(type: MeasurementType, value: Double) {
         viewModelScope.launch {
             if (type == MeasurementType.BODY_WEIGHT) {
@@ -47,6 +44,12 @@ class ProgressViewModel(app: Application) : AndroidViewModel(app) {
     }
 
     fun deleteMeasurement(measurement: Measurement) {
-        viewModelScope.launch { dao.deleteMeasurement(measurement) }
+        viewModelScope.launch {
+            if (measurement.type == MeasurementType.BODY_WEIGHT.name) {
+                runCatching { health.deleteBodyWeight(measurement) }
+            } else {
+                dao.deleteMeasurement(measurement)
+            }
+        }
     }
 }

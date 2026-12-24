@@ -1,5 +1,6 @@
 package com.bharath.homeforge.ui.screens
 
+import androidx.compose.runtime.LaunchedEffect
 import android.Manifest
 import android.app.TimePickerDialog
 import android.content.Context
@@ -103,6 +104,7 @@ fun SettingsScreen(onOpenCredits: () -> Unit, vm: SettingsViewModel = viewModel(
     val userPrefs by vm.userPrefs.collectAsStateWithLifecycle()
     val levelStatus by vm.levelStatus.collectAsStateWithLifecycle()
     val context = LocalContext.current
+    LaunchedEffect(Unit) { vm.refreshBodyWeight() }
 
     var canNotify by remember { mutableStateOf(!needsNotificationPermission(context)) }
     val notificationLauncher = rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) { granted ->
@@ -161,12 +163,12 @@ fun SettingsScreen(onOpenCredits: () -> Unit, vm: SettingsViewModel = viewModel(
                     Segmented(ThemeMode.entries.map { it to it.label }, userPrefs.themeMode, vm::setThemeMode)
                     Text("Dim the screen in a workout after", style = MaterialTheme.typography.bodyMedium)
                     Segmented(
-                        listOf(15 to "15 s", 30 to "30 s", 60 to "1 min", 0 to "Never"),
+                        listOf(10 to "10 s", 30 to "30 s", 60 to "1 min", 0 to "Never"),
                         userPrefs.dimAfterSeconds,
                         vm::setDimAfter,
                     )
                     Text(
-                        "Saves battery while you lift. Touch the screen to brighten it; it also brightens when a rest ends.",
+                        "Saves battery while you lift. Touch the screen to brighten it; it also brightens when a rest ends. If nothing happens for 10 minutes, or the workout is paused, the screen can turn off.",
                         style = MaterialTheme.typography.bodySmall,
                         color = MaterialTheme.colorScheme.onSurfaceVariant,
                     )
@@ -355,6 +357,18 @@ fun SettingsScreen(onOpenCredits: () -> Unit, vm: SettingsViewModel = viewModel(
                             colors = SwitchDefaults.colors(checkedThumbColor = MaterialTheme.colorScheme.onPrimary, checkedTrackColor = MaterialTheme.colorScheme.primary),
                         )
                     }
+
+                    Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+                        Column(Modifier.weight(1f).padding(end = 8.dp)) {
+                            Text("I have a pull-up bar", style = MaterialTheme.typography.bodyMedium, fontWeight = FontWeight.SemiBold)
+                            Text("Adds hangs and pull-ups to your plan", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                        }
+                        Switch(
+                            checked = userPrefs.pullUpBar,
+                            onCheckedChange = vm::setPullUpBar,
+                            colors = SwitchDefaults.colors(checkedThumbColor = MaterialTheme.colorScheme.onPrimary, checkedTrackColor = MaterialTheme.colorScheme.primary),
+                        )
+                    }
                 }
             }
         }
@@ -498,7 +512,7 @@ fun SettingsScreen(onOpenCredits: () -> Unit, vm: SettingsViewModel = viewModel(
                     }
                     Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
                         Column(Modifier.weight(1f)) {
-                            Text("Weekly check-in", style = MaterialTheme.typography.bodyMedium, fontWeight = FontWeight.SemiBold)
+                            Text("Weekly check-in reminder", style = MaterialTheme.typography.bodyMedium, fontWeight = FontWeight.SemiBold)
                             Text("Sunday at 19:00: how your week went", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
                         }
                         Switch(

@@ -1,5 +1,6 @@
 package com.bharath.homeforge.reminders
 
+import com.bharath.homeforge.data.HealthSync
 import android.Manifest
 import android.app.NotificationChannel
 import android.app.NotificationManager
@@ -46,14 +47,20 @@ class ReminderReceiver : BroadcastReceiver() {
     private suspend fun remind(context: Context) {
         val dao = HomeForgeDatabase.get(context).workoutDao()
         val midnight = LocalDate.now().atStartOfDay(ZoneId.systemDefault()).toInstant().toEpochMilli()
-        if (dao.sessionCountSince(midnight) > 0 || ActiveWorkoutStore.get(context).load() != null) return
+        val activeSince = ActiveWorkoutStore.get(context).load()?.startedAt
+        // A workout forgotten on an earlier day doesn't count as training now.
+        if (dao.sessionCountSince(midnight) > 0 || (activeSince != null && activeSince >= midnight)) return
 
         val prefs = UserPrefsRepository.get(context).userPrefs
+        val today = LocalDate.now()
+        if (today.dayOfWeek.value !in prefs.value.trainingDays || today.toEpochDay() < prefs.value.startEpochDay) return
         val next = prefs.value.program.dayNames[dao.observeSchedule(prefs).first().nextDayIndex]
         show(context, TRAIN_ID, "Time to train", "$next is up next. No time? Pick the 15 minute version.", null)
     }
 
     private suspend fun checkIn(context: Context) {
+        // An alarm set before it was turned off can still arrive once.
+        if (!UserPrefsRepository.get(context).userPrefs.value.weeklyCheckIn) return
         val dao = HomeForgeDatabase.get(context).workoutDao()
         val sessions = dao.allSessions()
         if (sessions.isEmpty()) return
@@ -63,6 +70,7 @@ class ReminderReceiver : BroadcastReceiver() {
             dao.allSetsOnce(),
             dao.allMeasurementsOnce(),
             UserPrefsRepository.get(context).userPrefs.value,
+            HealthSync.savedBodyWeight(context),
         )
         val done = "${review.workouts} ${if (review.workouts == 1) "workout" else "workouts"}"
         show(context, CHECK_IN_ID, "Your week: $done", review.suggestion, LaunchRequest.CHECK_IN)

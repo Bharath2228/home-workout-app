@@ -80,7 +80,7 @@ fun levelText(status: LevelStatus): String {
     val toNext = status.workoutsToNext
     return "Level: ${status.level.label}." + when {
         !status.auto -> " Manual mode."
-        next != null && toNext != null -> " $toNext more workouts to ${next.label}."
+        next != null && toNext != null -> " $toNext more ${if (toNext == 1) "workout" else "workouts"} to ${next.label}."
         else -> " Top level reached."
     }
 }

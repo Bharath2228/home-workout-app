@@ -125,7 +125,7 @@ fun CalendarScreen(onBack: () -> Unit, vm: CalendarViewModel = viewModel()) {
                                 contentDescription = null,
                                 modifier = Modifier.size(16.dp).padding(end = 4.dp),
                             )
-                            Text("Started ${formatEpochDay(prefs.startEpochDay)}, change")
+                            Text("${if (prefs.startEpochDay > today) "Starts" else "Started"} ${formatEpochDay(prefs.startEpochDay)}, change")
                         }
                     }
                 }
@@ -233,7 +233,8 @@ fun CalendarScreen(onBack: () -> Unit, vm: CalendarViewModel = viewModel()) {
                     )
                 }
 
-                items(history, key = { "hist-${it.epochDay}-${it.dayIndex}-${it.status}" }) {
+                // No keys: the same workout can be done twice in one day.
+                items(history) {
                     EntryRow(it, program, today)
                 }
             }

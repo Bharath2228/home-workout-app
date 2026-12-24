@@ -76,7 +76,9 @@ fun HomeForgeApp(request: LaunchRequest?, onRequestHandled: () -> Unit) {
     var showOnboarding by remember { mutableStateOf(!prefs.getBoolean("onboarded", false)) }
     var startRoute by remember { mutableStateOf(Tab.Log.route) }
 
-    LaunchedEffect(Unit) { ReminderScheduler.schedule(context) }
+    // Again when the training days change, which a new plan does too.
+    val trainingDays = UserPrefsRepository.get(context).userPrefs.collectAsStateWithLifecycle().value.trainingDays
+    LaunchedEffect(trainingDays) { ReminderScheduler.schedule(context) }
 
     if (showOnboarding) {
         OnboardingScreen(
@@ -96,8 +98,8 @@ fun HomeForgeApp(request: LaunchRequest?, onRequestHandled: () -> Unit) {
         val userPrefs by logVm.userPrefs.collectAsStateWithLifecycle()
         WorkoutDimmer(
             active = logVm.workout != null,
-            // A hold is hands-free, so stay readable until it ends.
-            dimAfterSeconds = if (logVm.workSet != null) 0 else userPrefs.dimAfterSeconds,
+            keepOn = logVm.workout?.pausedAt == null,
+            dimAfterSeconds = userPrefs.dimAfterSeconds,
             wakeKey = Triple(logVm.restRemaining == 0, logVm.workSet, logVm.workPreparing),
         ) {
             MainScaffold(startRoute, logVm, request, onRequestHandled)

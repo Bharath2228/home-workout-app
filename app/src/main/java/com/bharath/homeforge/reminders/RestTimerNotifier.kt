@@ -1,9 +1,11 @@
 package com.bharath.homeforge.reminders
 
 import android.Manifest
+import android.app.AlarmManager
 import android.app.NotificationChannel
 import android.app.NotificationManager
 import android.app.PendingIntent
+import android.content.BroadcastReceiver
 import android.content.Context
 import android.content.Intent
 import android.content.pm.PackageManager
@@ -13,103 +15,97 @@ import androidx.core.app.NotificationManagerCompat
 import androidx.core.content.ContextCompat
 import com.bharath.homeforge.MainActivity
 import com.bharath.homeforge.R
-import com.bharath.homeforge.ui.formatClock
 
+/**
+ * One notification when a rest ends, and only while the app is off screen. On screen the countdown bar, the beep
+ * and the vibration already say it.
+ *
+ * Android freezes an app soon after it leaves the screen, so its own countdown stops. An alarm is set for the end
+ * of each rest instead.
+ */
 object RestTimerNotifier {
 
-    private const val REST_CHANNEL_ID = "rest_timer_channel"
-    private const val REST_ALERT_CHANNEL_ID = "rest_timer_alert_channel"
-    private const val REST_NOTIFICATION_ID = 2001
-    private const val ALERT_NOTIFICATION_ID = 2002
+    private const val CHANNEL_ID = "rest_over"
+    const val EXTRA_NEXT = "next_exercise"
+    private const val NOTIFICATION_ID = 2002
+    private const val VISIBLE_MILLIS = 60_000L
 
-    fun notifyRest(context: Context, remainingSeconds: Int, exerciseName: String?) {
-        if (!canPostNotifications(context)) return
+    /** Used by earlier versions, for a live countdown and for an alert after every rest. */
+    private val OLD_CHANNEL_IDS = listOf("rest_timer_channel", "rest_timer_alert_channel")
 
+    /** Set by [MainActivity] as it comes and goes. */
+    var appOnScreen = false
+
+    fun removeOldChannels(context: Context) {
         val manager = context.getSystemService(NotificationManager::class.java) ?: return
-        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
-            val channel = NotificationChannel(
-                REST_CHANNEL_ID,
-                "Rest Countdown",
-                NotificationManager.IMPORTANCE_LOW,
-            ).apply {
-                description = "Live countdown of your rest interval between sets"
-                setShowBadge(false)
-            }
-            manager.createNotificationChannel(channel)
-        }
+        OLD_CHANNEL_IDS.forEach(manager::deleteNotificationChannel)
+    }
 
-        val openIntent = PendingIntent.getActivity(
-            context,
-            0,
-            Intent(context, MainActivity::class.java),
-            PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE,
-        )
-
-        val title = "Resting: ${formatClock(remainingSeconds)}"
-        val content = if (exerciseName != null) "Up next: $exerciseName" else "Prepare for your next set"
-
-        val notification = NotificationCompat.Builder(context, REST_CHANNEL_ID)
-            .setSmallIcon(R.drawable.ic_notification)
-            .setContentTitle(title)
-            .setContentText(content)
-            .setContentIntent(openIntent)
-            .setOngoing(true)
-            .setOnlyAlertOnce(true)
-            .setPriority(NotificationCompat.PRIORITY_LOW)
-            .build()
-
-        runCatching {
-            NotificationManagerCompat.from(context).notify(REST_NOTIFICATION_ID, notification)
+    /** Replaces the alarm for the end of the rest. */
+    fun schedule(context: Context, endsAt: Long, nextExercise: String?) {
+        val alarms = context.getSystemService(AlarmManager::class.java) ?: return
+        val pending = alarmIntent(context, nextExercise)
+        if (Build.VERSION.SDK_INT < 31 || alarms.canScheduleExactAlarms()) {
+            alarms.setExactAndAllowWhileIdle(AlarmManager.RTC_WAKEUP, endsAt, pending)
+        } else {
+            alarms.setAndAllowWhileIdle(AlarmManager.RTC_WAKEUP, endsAt, pending)
         }
     }
+
+    private fun alarmIntent(context: Context, nextExercise: String?) = PendingIntent.getBroadcast(
+        context,
+        0,
+        Intent(context, RestOverReceiver::class.java).putExtra(EXTRA_NEXT, nextExercise),
+        PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE,
+    )
 
     fun notifyRestFinished(context: Context, nextExercise: String?) {
-        cancelRest(context)
-        if (!canPostNotifications(context)) return
+        if (appOnScreen || !canPostNotifications(context)) return
 
         val manager = context.getSystemService(NotificationManager::class.java) ?: return
-        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
-            val alertChannel = NotificationChannel(
-                REST_ALERT_CHANNEL_ID,
-                "Rest Completed Alert",
-                NotificationManager.IMPORTANCE_HIGH,
-            ).apply {
-                description = "Notification when rest interval ends"
+        manager.createNotificationChannel(
+            NotificationChannel(CHANNEL_ID, "Rest over", NotificationManager.IMPORTANCE_HIGH).apply {
+                description = "When a rest ends while you are in another app"
+                setSound(null, null)
                 enableVibration(true)
-            }
-            manager.createNotificationChannel(alertChannel)
-        }
-
+                setShowBadge(false)
+            },
+        )
         val openIntent = PendingIntent.getActivity(
             context,
             0,
             Intent(context, MainActivity::class.java),
             PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE,
         )
-
-        val notification = NotificationCompat.Builder(context, REST_ALERT_CHANNEL_ID)
+        val notification = NotificationCompat.Builder(context, CHANNEL_ID)
             .setSmallIcon(R.drawable.ic_notification)
             .setContentTitle("Rest over")
-            .setContentText(if (nextExercise != null) "Ready for $nextExercise" else "Time for your next set!")
+            .setContentText(if (nextExercise != null) "Ready for $nextExercise" else "Time for your next set")
             .setContentIntent(openIntent)
             .setAutoCancel(true)
+            .setTimeoutAfter(VISIBLE_MILLIS)
             .setPriority(NotificationCompat.PRIORITY_HIGH)
-            .setVibrate(longArrayOf(0, 400, 200, 400))
             .build()
-
-        runCatching {
-            NotificationManagerCompat.from(context).notify(ALERT_NOTIFICATION_ID, notification)
-        }
+        runCatching { NotificationManagerCompat.from(context).notify(NOTIFICATION_ID, notification) }
     }
 
-    fun cancelRest(context: Context) {
-        runCatching {
-            NotificationManagerCompat.from(context).cancel(REST_NOTIFICATION_ID)
-        }
+    /** Drops the pending alarm, for a rest that was skipped or paused. */
+    fun unschedule(context: Context) {
+        context.getSystemService(AlarmManager::class.java)?.cancel(alarmIntent(context, null))
+        dismiss(context)
+    }
+
+    fun dismiss(context: Context) {
+        runCatching { NotificationManagerCompat.from(context).cancel(NOTIFICATION_ID) }
     }
 
     private fun canPostNotifications(context: Context): Boolean =
         Build.VERSION.SDK_INT < 33 ||
             ContextCompat.checkSelfPermission(context, Manifest.permission.POST_NOTIFICATIONS) ==
             PackageManager.PERMISSION_GRANTED
+}
+
+class RestOverReceiver : BroadcastReceiver() {
+    override fun onReceive(context: Context, intent: Intent) =
+        RestTimerNotifier.notifyRestFinished(context, intent.getStringExtra(RestTimerNotifier.EXTRA_NEXT))
 }

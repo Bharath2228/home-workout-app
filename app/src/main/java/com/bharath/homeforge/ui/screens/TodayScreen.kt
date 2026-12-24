@@ -1,5 +1,8 @@
 package com.bharath.homeforge.ui.screens
 
+import androidx.compose.ui.platform.LocalContext
+import com.bharath.homeforge.data.HealthSync
+import com.bharath.homeforge.domain.Adaptation
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
@@ -97,8 +100,11 @@ fun TodayScreen(onOpenExercise: (String) -> Unit, onOpenCalendar: () -> Unit, on
     val customWorkouts by vm.customWorkouts.collectAsStateWithLifecycle()
     val sessions by vm.sessions.collectAsStateWithLifecycle()
 
+    val past by vm.past.collectAsStateWithLifecycle()
+
     val program = prefs.program
-    var chosenTab by rememberSaveable(program) { mutableStateOf<Int?>(null) }
+    // Back to the planned day once a workout moves the plan on.
+    var chosenTab by rememberSaveable(program, schedule.nextDayIndex) { mutableStateOf<Int?>(null) }
     val tab = chosenTab ?: schedule.nextDayIndex
     // Your own workouts come after the plan's days and the core day.
     val custom = customWorkouts.getOrNull(tab - program.dayNames.size - 1)
@@ -112,7 +118,12 @@ fun TodayScreen(onOpenExercise: (String) -> Unit, onOpenCalendar: () -> Unit, on
     val fullMinutes = WorkoutShaper.estimatedMinutes(full, prefs.circuit)
     val shorter = WorkoutShaper.SHORT_MINUTES.filter { it < fullMinutes }
     val limit = minutes?.takeIf { it in shorter }
-    val routine = remember(full, limit) { WorkoutShaper.shape(full, limit, prefs.circuit) }
+    val routine = remember(full, limit, past) {
+        val shaped = WorkoutShaper.shape(full, limit, prefs.circuit)
+        shaped.copy(
+            items = shaped.items.map { Adaptation.adapt(it, equipment, past[it.exercise.name].orEmpty(), levelStatus.level.startFactor) },
+        )
+    }
     val doneDays = remember(sessions) {
         sessions.filter { it.splitName != Split.CORE_DAY.name }.map { epochDayOf(it.startedAt) }.toSet()
     }
@@ -137,6 +148,10 @@ fun TodayScreen(onOpenExercise: (String) -> Unit, onOpenCalendar: () -> Unit, on
                 name = custom?.name ?: active.split.dayNames[active.dayIndex],
                 focus = PlanHelper.focusText(routine.items.map { it.exercise.movement }),
                 routine = routine,
+                kcal = vm.kcalFor(
+                    routine.items.flatMap { item -> List(item.sets) { item.exercise.name } },
+                    WorkoutShaper.estimatedMinutes(routine, prefs.circuit).toDouble(),
+                ),
                 circuit = prefs.circuit,
                 onCircuitChange = vm::setCircuit,
                 shorter = shorter,
@@ -227,6 +242,7 @@ private fun SessionCard(
     name: String,
     focus: String,
     routine: Routine,
+    kcal: Int?,
     circuit: Boolean,
     onCircuitChange: (Boolean) -> Unit,
     shorter: List<Int>,
@@ -244,7 +260,8 @@ private fun SessionCard(
                 Column(Modifier.fillMaxWidth().padding(20.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
                     Text(name, style = MaterialTheme.typography.headlineMedium)
                     Text(
-                        "${routine.items.size} exercises, about ${WorkoutShaper.estimatedMinutes(routine, circuit)} min",
+                        "${routine.items.size} exercises, about ${WorkoutShaper.estimatedMinutes(routine, circuit)} min" +
+                            if (kcal != null && kcal > 0) ", $kcal kcal" else "",
                         style = MaterialTheme.typography.titleMedium,
                     )
                     Text(focus, style = MaterialTheme.typography.bodyMedium)
@@ -327,6 +344,8 @@ private fun WeightCard(
     val summary = remember(weighIns, target) {
         WeightTrend.summary(weighIns.map { WeightPoint(epochDayOf(it.time), it.value) }, target)
     }
+    // A weight set in Settings by an older version has no weigh-in behind it.
+    val latestKg = weighIns.lastOrNull()?.value ?: HealthSync.savedBodyWeight(LocalContext.current)
     var logging by remember { mutableStateOf(false) }
     var editingTarget by remember { mutableStateOf(false) }
 
@@ -384,7 +403,7 @@ private fun WeightCard(
 
     if (logging) {
         LogWeightDialog(
-            initial = weighIns.lastOrNull()?.value,
+            initial = latestKg,
             onSave = {
                 onAddWeight(it)
                 logging = false
@@ -394,7 +413,7 @@ private fun WeightCard(
     }
     if (editingTarget) {
         WeightTargetDialog(
-            latestKg = weighIns.lastOrNull()?.value,
+            latestKg = latestKg,
             prefs = prefs,
             onSave = { current, goal, height, plan ->
                 onSetTarget(current, goal, height, plan)

@@ -33,6 +33,7 @@ data class ActiveWorkoutSnapshot(
     val exercises: List<ActiveExerciseSnapshot>,
     val title: String? = null,
     val circuit: Boolean = false,
+    val lastSetMs: Long = 0L,
 )
 
 /** Keeps the in-progress workout on disk so it survives the app process being killed, not just backgrounded. */
@@ -62,6 +63,7 @@ class ActiveWorkoutStore private constructor(context: Context) {
         put("startedAt", s.startedAt)
         if (s.pausedAt != null) put("pausedAt", s.pausedAt)
         put("pausedMs", s.pausedMs)
+        put("lastSetMs", s.lastSetMs)
         put("nextId", s.nextId)
         put("warmUpMoveNames", JSONArray(s.warmUpMoveNames))
         put("warmUpMoveDetails", JSONArray(s.warmUpMoveDetails))
@@ -112,6 +114,7 @@ class ActiveWorkoutStore private constructor(context: Context) {
             startedAt = root.getLong("startedAt"),
             pausedAt = if (root.has("pausedAt")) root.getLong("pausedAt") else null,
             pausedMs = root.optLong("pausedMs", 0L),
+            lastSetMs = root.optLong("lastSetMs", 0L),
             nextId = root.getInt("nextId"),
             warmUpMoveNames = root.getJSONArray("warmUpMoveNames").strings(),
             warmUpMoveDetails = root.getJSONArray("warmUpMoveDetails").strings(),

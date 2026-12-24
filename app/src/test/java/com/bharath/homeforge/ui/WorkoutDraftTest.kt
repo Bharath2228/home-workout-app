@@ -41,4 +41,23 @@ class WorkoutDraftTest {
 
     @Test
     fun ownWorkoutUsesItsName() = assertEquals("Mine", draft(circuit = false).name)
+
+    @Test
+    fun supersetStillRestsOnceThePartnerIsFinished() {
+        val draft = draft(circuit = false).apply {
+            exercises[0].isSuperset = true
+            exercises[1].sets.forEach { it.done = true }
+            exercises[0].sets[0].done = true
+        }
+        assertEquals(90, draft.restAfter(draft.exercises[0]))
+    }
+
+    @Test
+    fun aForgottenWorkoutEndsAfterItsLastSet() {
+        val minute = 60_000L
+        val draft = draft(circuit = false)
+        draft.markSetDone(30 * minute)
+        assertEquals(45 * minute, draft.lengthMs(45 * minute))
+        assertEquals(31 * minute, draft.lengthMs(600 * minute))
+    }
 }

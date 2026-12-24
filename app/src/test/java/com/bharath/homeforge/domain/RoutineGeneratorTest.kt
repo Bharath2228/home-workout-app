@@ -99,4 +99,19 @@ class RoutineGeneratorTest {
         val wrapped = RoutineGenerator.generate(Split.FULL_BODY, 0, equipment, mapOf(0 to count))
         assertEquals(base.items[0].exercise, wrapped.items[0].exercise)
     }
+
+    @Test
+    fun swappingNeverRepeatsAnExerciseInTheSameWorkout() {
+        Split.programs.forEach { split ->
+            split.dayNames.indices.forEach { day ->
+                val slots = RoutineGenerator.slots(split, day).indices
+                slots.forEach { slot ->
+                    (1..8).forEach { offset ->
+                        val names = RoutineGenerator.generate(split, day, equipment, mapOf(slot to offset, 1 to 2)).items.map { it.exercise.name }
+                        assertEquals("$split $day slot $slot +$offset", names.size, names.toSet().size)
+                    }
+                }
+            }
+        }
+    }
 }

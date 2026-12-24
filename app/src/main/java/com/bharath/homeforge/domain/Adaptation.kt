@@ -20,6 +20,22 @@ object Adaptation {
 
     private const val DELOAD_FACTOR = 0.9
 
+    /** Past these a bodyweight exercise trains patience more than muscle. */
+    private const val MOST_SECONDS = 120
+    private const val MOST_REPS = 30
+
+    /** [item] with the weight, sets and reps that [history] (most recent first) calls for. */
+    fun adapt(item: PlannedExercise, equipment: Equipment, history: List<List<SetResult>>, startFactor: Double): PlannedExercise {
+        val next = suggest(equipment, item.exercise, history, item.sets, item.reps, startFactor)
+        return item.copy(sets = next.sets, reps = next.reps, weightKg = next.weightKg)
+    }
+
+    /** Leaves out the lighter sets before the first one at the top weight: those were warm-ups. */
+    fun workingSets(session: List<SetResult>): List<SetResult> {
+        val top = session.mapNotNull { it.weightKg }.maxOrNull() ?: return session
+        return session.dropWhile { (it.weightKg ?: 0.0) < top }
+    }
+
     /** [history] holds past sessions of this exercise, most recent first. */
     fun suggest(
         equipment: Equipment,
@@ -34,7 +50,8 @@ object Adaptation {
         if (history.isEmpty()) {
             return Suggestion(rig?.let { LoadCalculator.snap(equipment, it, startKg) }, plannedSets, reps, null)
         }
-        val last = history.first()
+        val sessions = history.map(::workingSets)
+        val last = sessions.first()
         if (rig == null) return bodyweight(exercise, last, plannedSets, reps)
 
         val lastWeight = last.mapNotNull { it.weightKg }.maxOrNull()
@@ -62,9 +79,10 @@ object Adaptation {
             }
         }
 
-        val failedStreak = history
+        // A short version has fewer sets. That is a reason to hold the weight, not a missed target.
+        val failedStreak = sessions
             .takeWhile { topWeight(equipment, rig, it) == base }
-            .takeWhile { !hitAll(it, plannedSets, reps) }
+            .takeWhile { session -> session.any { it.reps < reps.last } }
             .size
 
         return when {
@@ -80,18 +98,32 @@ object Adaptation {
                     reps,
                     "Missed the rep range twice: one step lighter.",
                 )
+            failedStreak == 0 -> Suggestion(base, plannedSets, reps, "Same weight: do all $plannedSets sets at ${reps.last} reps to go up.")
             else -> Suggestion(base, plannedSets, reps, "Same weight: hit ${reps.last} reps on every set to go up.")
         }
     }
 
     private fun bodyweight(exercise: Exercise, last: List<SetResult>, plannedSets: Int, reps: IntRange): Suggestion {
-        if (!hitAll(last, plannedSets, reps)) return Suggestion(null, plannedSets, reps, null)
-        if (feltHard(last)) return Suggestion(null, plannedSets, reps, "Hit the reps but it felt hard: holding the target.")
+        val least = last.minOf { it.reps }
+        if (least < reps.last) return Suggestion(null, plannedSets, reps, null)
+        val most = maxOf(if (exercise.timed) MOST_SECONDS else MOST_REPS, reps.last)
+        fun upTo(top: Int) = (reps.first + top - reps.last)..top
+        // Holding means staying where you got to, not going back to the first target.
+        if (feltHard(last)) return Suggestion(null, plannedSets, upTo(minOf(least, most)), "Hit the reps but it felt hard: holding the target.")
+        if (last.size < plannedSets) return Suggestion(null, plannedSets, upTo(minOf(least, most)), "Same target: do all $plannedSets sets to go up.")
         val step = if (exercise.timed) 5 else 2
-        val newTop = last.minOf { it.reps } + step
-        val shift = newTop - reps.last
+        val newTop = minOf(least + step, most)
         val unit = if (exercise.timed) "seconds" else "reps"
-        return Suggestion(null, plannedSets, (reps.first + shift)..newTop, "All reps hit: target raised by $step $unit.")
+        return Suggestion(
+            null,
+            plannedSets,
+            upTo(newTop),
+            if (newTop > least) {
+                "You did at least $least $unit on every set: aim for $newTop."
+            } else {
+                "You can do $newTop $unit now. Swap to a harder exercise to keep getting stronger."
+            },
+        )
     }
 
     private fun hitAll(session: List<SetResult>, plannedSets: Int, reps: IntRange): Boolean =

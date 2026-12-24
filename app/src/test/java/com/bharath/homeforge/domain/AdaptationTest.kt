@@ -119,4 +119,31 @@ class AdaptationTest {
         val s = Adaptation.suggest(equipment, pushUp, listOf(hard), 3, reps)
         assertEquals(reps, s.reps)
     }
+
+    @Test
+    fun warmUpSetsDoNotCountAsMissedReps() {
+        val withWarmUps = session(3.0, 8) + session(4.0, 5) + session(5.0, 10, 10, 10)
+        assertEquals(LoadCalculator.nextUp(equipment, Rig.DUMBBELL_PAIR, 5.0)!!, suggest(listOf(withWarmUps)).weightKg!!, 1e-9)
+    }
+
+    @Test
+    fun shortWorkoutsWithAllRepsHitNeverDeload() {
+        val short = session(10.0, 10, 10)
+        assertEquals(10.0, suggest(List(4) { short }).weightKg!!, 1e-9)
+    }
+
+    @Test
+    fun bodyweight_targetStopsRising() {
+        val plank = Exercise("Plank", Movement.CORE, null, timed = true)
+        val s = Adaptation.suggest(equipment, plank, listOf(List(3) { SetResult(null, 150) }), 3, 30..45)
+        assertEquals(120, s.reps.last)
+    }
+
+    @Test
+    fun bodyweight_shortOrHardSessionsKeepTheTargetYouReached() {
+        val pushUp = Exercise("Push-up", Movement.HORIZONTAL_PUSH, null)
+        fun next(session: List<SetResult>) = Adaptation.suggest(equipment, pushUp, listOf(session), 3, reps).reps
+        assertEquals(18..20, next(List(2) { SetResult(null, 20) }))
+        assertEquals(18..20, next(List(3) { SetResult(null, 20, Difficulty.HARD) }))
+    }
 }

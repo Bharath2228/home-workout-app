@@ -6,6 +6,7 @@ import androidx.lifecycle.viewModelScope
 import com.bharath.homeforge.data.HealthSync
 import com.bharath.homeforge.data.HomeForgeDatabase
 import com.bharath.homeforge.data.LoggedSet
+import com.bharath.homeforge.data.Measurement
 import com.bharath.homeforge.data.WorkoutSession
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
@@ -21,6 +22,9 @@ class HistoryViewModel(app: Application) : AndroidViewModel(app) {
         .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), emptyList())
 
     val sets: StateFlow<List<LoggedSet>> = dao.observeAllSets()
+        .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), emptyList())
+
+    val measurements: StateFlow<List<Measurement>> = dao.observeMeasurements()
         .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), emptyList())
 
     fun deleteSession(sessionId: Long) {

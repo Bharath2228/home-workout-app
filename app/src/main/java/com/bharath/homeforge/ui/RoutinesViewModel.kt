@@ -1,5 +1,8 @@
 package com.bharath.homeforge.ui
 
+import kotlinx.coroutines.flow.map
+import com.bharath.homeforge.domain.SetResult
+import com.bharath.homeforge.data.pastResults
 import android.app.Application
 import androidx.lifecycle.AndroidViewModel
 import androidx.lifecycle.viewModelScope
@@ -42,6 +45,9 @@ class RoutinesViewModel(app: Application) : AndroidViewModel(app) {
     val levelStatus: StateFlow<LevelStatus> = dao
         .observeLevelStatus(userPrefsRepo.userPrefs)
         .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), LevelStatus.Initial)
+
+    val past: StateFlow<Map<String, List<List<SetResult>>>> = dao.observeAllSets().map(::pastResults)
+        .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), emptyMap())
 
     fun setNoEquipment(value: Boolean) = userPrefsRepo.update { it.copy(noEquipment = value) }
 

@@ -43,4 +43,7 @@ class PersonalRecordsTest {
         val current = listOf(Effort("Curl", 12.0, 8), Effort("Curl", 14.0, 8))
         assertEquals(listOf(Effort("Curl", 14.0, 8)), PersonalRecords.newRecords(old, current))
     }
+
+    @Test
+    fun oneRepIsItsOwnMaximum() = assertEquals(100.0, PersonalRecords.estimated1RM(100.0, 1), 1e-9)
 }

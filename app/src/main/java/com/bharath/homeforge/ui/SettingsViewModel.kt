@@ -78,6 +78,8 @@ class SettingsViewModel(app: Application) : AndroidViewModel(app) {
                 val backup = BackupCodec.decode(text)
                 dao.replaceAll(backup.sessions, backup.sets, backup.measurements)
                 equipmentRepo.save(Equipment(backup.plates))
+                health.useLatestBodyWeight()
+                bodyWeightText = health.bodyWeightKg?.let(::formatKg).orEmpty()
                 backup.customWorkouts?.let(customRepo::replaceAll)
                 "Restored ${backup.sessions.size} workouts. Use \"Sync past workouts\" to resend them to Health Connect."
             }.getOrElse { "Import failed: ${it.message}" }
@@ -119,6 +121,8 @@ class SettingsViewModel(app: Application) : AndroidViewModel(app) {
     fun setGoal(goal: Goal) = userPrefsRepo.update { it.copy(goal = goal) }
 
     fun setThemeMode(mode: ThemeMode) = userPrefsRepo.update { it.copy(themeMode = mode) }
+
+    fun setPullUpBar(value: Boolean) = userPrefsRepo.update { it.copy(pullUpBar = value) }
 
     fun setDimAfter(seconds: Int) = userPrefsRepo.update { it.copy(dimAfterSeconds = seconds) }
 
@@ -181,12 +185,17 @@ class SettingsViewModel(app: Application) : AndroidViewModel(app) {
 
     val available: Boolean get() = sdkStatus == HealthConnectClient.SDK_AVAILABLE
 
+    /** The weight may have been logged on another screen since. */
+    fun refreshBodyWeight() {
+        bodyWeightText = health.bodyWeightKg?.let(::formatKg).orEmpty()
+    }
+
     fun onBodyWeightChange(value: String) {
         bodyWeightText = value
     }
 
     fun saveBodyWeight() {
-        val kg = bodyWeightText.replace(',', '.').toDoubleOrNull()
+        val kg = parseDecimal(bodyWeightText)
         if (kg == null || kg < 20.0 || kg > 300.0) {
             info = "Enter a body weight between 20 and 300 kg."
             return
@@ -217,7 +226,7 @@ class SettingsViewModel(app: Application) : AndroidViewModel(app) {
     }
 
     fun addPlate() {
-        val kg = newPlateText.replace(',', '.').toDoubleOrNull()
+        val kg = parseDecimal(newPlateText)
         if (kg == null || kg < 0.25 || kg > 50.0) {
             equipmentMessage = "Enter a plate weight between 0.25 and 50 kg."
             return

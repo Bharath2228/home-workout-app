@@ -49,6 +49,10 @@ data class Exercise(
 
 object ExerciseLibrary {
 
+    private val byName by lazy { all.associateBy { it.name } }
+
+    fun find(name: String): Exercise? = byName[name]
+
     /** What a logged count means for this exercise: "sec" for holds, "reps" for everything else. */
     fun unitFor(name: String): String = if (all.find { it.name == name }?.timed == true) "sec" else "reps"
 
@@ -65,6 +69,7 @@ object ExerciseLibrary {
     }
 
     private const val MIN_POOL = 2
+    private const val PULL_UP_BAR = "a pull-up bar"
 
     private val B = Level.BEGINNER
     private val I = Level.INTERMEDIATE
@@ -140,12 +145,12 @@ object ExerciseLibrary {
         // regression (building grip and shoulder-blade control), not padding. The one loadable
         // option that needs no bar at all is the dumbbell pullover.
         Exercise("Dumbbell pullover", Movement.VERTICAL_PULL, Rig.SINGLE_DUMBBELL, 8.0, level = B),
-        Exercise("Dead hang", Movement.VERTICAL_PULL, null, timed = true, level = B, prop = "a pull-up bar"),
-        Exercise("Scapular pull-up", Movement.VERTICAL_PULL, null, level = B, prop = "a pull-up bar"),
-        Exercise("Negative pull-up", Movement.VERTICAL_PULL, null, level = I, prop = "a pull-up bar"),
-        Exercise("Chin-up", Movement.VERTICAL_PULL, null, level = I, prop = "a pull-up bar"),
-        Exercise("Pull-up", Movement.VERTICAL_PULL, null, level = A, prop = "a pull-up bar"),
-        Exercise("Wide-grip pull-up", Movement.VERTICAL_PULL, null, level = A, prop = "a pull-up bar"),
+        Exercise("Dead hang", Movement.VERTICAL_PULL, null, timed = true, level = B, prop = PULL_UP_BAR),
+        Exercise("Scapular pull-up", Movement.VERTICAL_PULL, null, level = B, prop = PULL_UP_BAR),
+        Exercise("Negative pull-up", Movement.VERTICAL_PULL, null, level = I, prop = PULL_UP_BAR),
+        Exercise("Chin-up", Movement.VERTICAL_PULL, null, level = I, prop = PULL_UP_BAR),
+        Exercise("Pull-up", Movement.VERTICAL_PULL, null, level = A, prop = PULL_UP_BAR),
+        Exercise("Wide-grip pull-up", Movement.VERTICAL_PULL, null, level = A, prop = PULL_UP_BAR),
         Exercise("Prone lat pulldown", Movement.VERTICAL_PULL, null, level = B),
 
         // Biceps
@@ -154,7 +159,7 @@ object ExerciseLibrary {
         Exercise("Barbell curl", Movement.BICEP, Rig.BARBELL, 15.0, level = B),
         Exercise("Towel curl", Movement.BICEP, null, level = B, prop = "a towel"),
         Exercise("Underhand inverted row", Movement.BICEP, null, level = I, prop = "a very sturdy table"),
-        Exercise("Concentration curl", Movement.BICEP, Rig.SINGLE_DUMBBELL, 5.0, level = I),
+        Exercise("Concentration curl", Movement.BICEP, Rig.SINGLE_DUMBBELL, 5.0, level = I, prop = "a sturdy chair"),
         Exercise("Cross-body hammer curl", Movement.BICEP, Rig.DUMBBELL_PAIR, 5.0, level = I),
         Exercise("Zottman curl", Movement.BICEP, Rig.DUMBBELL_PAIR, 4.0, level = A),
         Exercise("Reverse curl", Movement.BICEP, Rig.BARBELL, 10.0, level = I),
@@ -225,22 +230,25 @@ object ExerciseLibrary {
     /**
      * The exercises a plan with [slots] places for [movement] should choose from by default. With plates to use,
      * that is the loaded ones: they can keep getting heavier. Core stays mixed, and past beginner level
-     * pull-ups beat the only loaded lat exercise. Swapping still reaches everything in [poolFor].
+     * pull-ups beat the only loaded lat exercise. Where there are too few loaded ones they come first. Swapping still reaches everything in [poolFor].
      */
-    fun defaultsFor(movement: Movement, level: Level, equipmentFree: Boolean, slots: Int): List<Exercise> {
-        val pool = poolFor(movement, level, equipmentFree)
+    fun defaultsFor(movement: Movement, level: Level, equipmentFree: Boolean, slots: Int, pullUpBar: Boolean = true): List<Exercise> {
+        val pool = poolFor(movement, level, equipmentFree, pullUpBar)
         val mixed = movement == Movement.CORE || (movement == Movement.VERTICAL_PULL && level != Level.BEGINNER)
         val loaded = pool.filter { it.rig != null }
-        return if (mixed || loaded.size < slots) pool else loaded
+        return if (mixed || loaded.isEmpty()) pool else if (loaded.size >= slots) loaded else loaded + (pool - loaded.toSet())
     }
 
     /**
      * Exercises for [movement] that suit [level], best match first: your own level, then easier ones.
      * Harder exercises are only added if there would otherwise be fewer than two to rotate through.
-     * With [equipmentFree], only exercises that need none of your plates or rods are used.
+     * With [equipmentFree], only exercises that need none of your plates or rods are used, and without a
+     * [pullUpBar] none that need one.
      */
-    fun poolFor(movement: Movement, level: Level, equipmentFree: Boolean): List<Exercise> {
-        val candidates = all.filter { it.movement == movement && (!equipmentFree || it.equipmentFree) }
+    fun poolFor(movement: Movement, level: Level, equipmentFree: Boolean, pullUpBar: Boolean = true): List<Exercise> {
+        val candidates = all.filter {
+            it.movement == movement && (!equipmentFree || it.equipmentFree) && (pullUpBar || it.prop != PULL_UP_BAR)
+        }
         val suitable = candidates.filter { it.level.ordinal <= level.ordinal }.sortedByDescending { it.level.ordinal }
         if (suitable.size >= MIN_POOL) return suitable
         val harder = candidates.filter { it.level.ordinal > level.ordinal }.sortedBy { it.level.ordinal }

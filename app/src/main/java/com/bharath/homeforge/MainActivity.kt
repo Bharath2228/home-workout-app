@@ -11,6 +11,7 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.bharath.homeforge.data.UserPrefsRepository
+import com.bharath.homeforge.reminders.RestTimerNotifier
 import com.bharath.homeforge.ui.HomeForgeApp
 import com.bharath.homeforge.ui.theme.HomeForgeTheme
 
@@ -22,6 +23,7 @@ class MainActivity : ComponentActivity() {
         super.onCreate(savedInstanceState)
         // Not after a rotation or restore: the same intent would start a second workout.
         if (savedInstanceState == null) request = LaunchRequest.from(intent)
+        RestTimerNotifier.removeOldChannels(this)
         enableEdgeToEdge()
         setContent {
             val prefs by remember { UserPrefsRepository.get(this) }.userPrefs.collectAsStateWithLifecycle()
@@ -29,6 +31,17 @@ class MainActivity : ComponentActivity() {
                 HomeForgeApp(request, onRequestHandled = { request = null })
             }
         }
+    }
+
+    override fun onStart() {
+        super.onStart()
+        RestTimerNotifier.appOnScreen = true
+        RestTimerNotifier.dismiss(this)
+    }
+
+    override fun onStop() {
+        RestTimerNotifier.appOnScreen = false
+        super.onStop()
     }
 
     override fun onNewIntent(intent: Intent) {

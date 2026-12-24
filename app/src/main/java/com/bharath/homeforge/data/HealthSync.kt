@@ -18,10 +18,11 @@ class HealthSync(context: Context, private val dao: WorkoutDao) {
 
     /** Saves the weight locally, and also writes it to Health Connect when access is granted. Returns true if written there. */
     suspend fun saveBodyWeight(kg: Double): Boolean {
-        dao.insertMeasurement(Measurement(time = System.currentTimeMillis(), type = MeasurementType.BODY_WEIGHT.name, value = kg))
+        val now = System.currentTimeMillis()
+        dao.insertMeasurement(Measurement(time = now, type = MeasurementType.BODY_WEIGHT.name, value = kg))
         bodyWeightKg = kg
         if (!manager.hasAllPermissions()) return false
-        manager.writeWeight(kg)
+        manager.writeWeight(kg, now)
         return true
     }
 
@@ -30,10 +31,26 @@ class HealthSync(context: Context, private val dao: WorkoutDao) {
         if (!enabled || !manager.hasAllPermissions()) return false
         val session = dao.sessionById(sessionId) ?: return false
         manager.writeSessions(
-            listOf(SessionWithSets(session, dao.setsForSession(sessionId))),
-            bodyWeightKg,
+            listOf(SessionWithSets(session, dao.setsForSession(sessionId), bodyWeightFor(session))),
         )
         return true
+    }
+
+    private suspend fun bodyWeightFor(session: WorkoutSession): Double? =
+        dao.allMeasurementsOnce().bodyWeightAt(session.endedAt) ?: bodyWeightKg
+
+    /** Removes a mistyped weigh-in everywhere, and goes back to the one before it. */
+    suspend fun deleteBodyWeight(weighIn: Measurement) {
+        dao.deleteMeasurement(weighIn)
+        // With no other weigh-in to go back to, the deleted weight must not live on in calorie estimates.
+        if (bodyWeightKg == weighIn.value.toFloat().toDouble()) bodyWeightKg = null
+        useLatestBodyWeight()
+        if (manager.hasAllPermissions()) manager.deleteWeight(weighIn.time)
+    }
+
+    /** After weigh-ins were deleted or restored. Keeps the saved weight if there are none left. */
+    suspend fun useLatestBodyWeight() {
+        dao.allMeasurementsOnce().bodyWeightAt(Long.MAX_VALUE)?.let { bodyWeightKg = it }
     }
 
     /** Removes a deleted workout from Health Connect, if access is granted. */
@@ -43,8 +60,8 @@ class HealthSync(context: Context, private val dao: WorkoutDao) {
 
     /** Re-sends every saved workout. Safe to repeat: records are keyed by a client id, so no duplicates. */
     suspend fun syncAll(): Int {
-        val sessions = dao.allSessions().map { SessionWithSets(it, dao.setsForSession(it.id)) }
-        manager.writeSessions(sessions, bodyWeightKg)
+        val sessions = dao.allSessions().map { SessionWithSets(it, dao.setsForSession(it.id), bodyWeightFor(it)) }
+        manager.writeSessions(sessions)
         return sessions.size
     }
 

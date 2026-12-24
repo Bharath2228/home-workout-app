@@ -4,7 +4,7 @@ import java.time.LocalDate
 import kotlin.math.roundToInt
 
 /** [extra] is the optional core day: its sets count, but it isn't one of the planned workouts. */
-data class ReviewWorkout(val epochDay: Long, val minutes: Int, val efforts: List<Effort>, val extra: Boolean = false)
+data class ReviewWorkout(val epochDay: Long, val minutes: Int, val efforts: List<Effort>, val extra: Boolean = false, val kcal: Double? = null)
 
 data class WeekReview(
     val weekStart: Long,
@@ -14,6 +14,8 @@ data class WeekReview(
     val minutes: Int,
     val sets: Int,
     val volumeKg: Double,
+    /** Rough calories burned. Null until a body weight is known. */
+    val kcal: Int?,
     /** The week before, for comparison. Null when nothing was logged then. */
     val previousVolumeKg: Double?,
     val averageWeightKg: Double?,
@@ -58,6 +60,7 @@ object WeeklyReview {
             minutes = done.sumOf { it.minutes },
             sets = done.sumOf { it.efforts.size },
             volumeKg = volume,
+            kcal = done.mapNotNull { it.kcal }.takeIf { it.size == done.size }?.sum()?.roundToInt(),
             previousVolumeKg = previousVolume,
             averageWeightKg = average,
             weightChangeKg = change,

@@ -85,9 +85,13 @@ private fun WorkoutPane(workout: WorkoutDraft, onOpenExercise: (String) -> Unit,
         if (index >= 0 && workout.doneSets > 0) listState.animateScrollToItem(index + if (vm.message == null) 1 else 2)
     }
 
+    // Messages sit above the exercises.
+    LaunchedEffect(vm.message) { if (vm.message != null) listState.animateScrollToItem(0) }
+
     Column(Modifier.fillMaxSize()) {
         WorkoutHeader(
             workout = workout,
+            kcalFor = vm::kcalFor,
             onPause = vm::pause,
             onResume = vm::resume,
             onDiscard = { discarding = true },
@@ -213,6 +217,7 @@ fun ConfirmDialog(
 @Composable
 private fun WorkoutHeader(
     workout: WorkoutDraft,
+    kcalFor: (List<String>, Double) -> Int?,
     onPause: () -> Unit,
     onResume: () -> Unit,
     onDiscard: () -> Unit,
@@ -263,9 +268,11 @@ private fun WorkoutHeader(
             trackColor = MaterialTheme.colorScheme.surfaceContainerHighest,
             drawStopIndicator = {},
         )
+        val kcal = kcalFor(workout.doneExerciseNames, workout.elapsedSeconds(now) / 60.0) ?: 0
         Text(
             (if (workout.circuit) "Round ${workout.round} of ${workout.rounds}, " else "") +
-                "$done of $total sets" + if (workout.volumeKg > 0) ", ${workout.volumeKg.roundToInt()} kg lifted" else "",
+                "$done of $total sets" + (if (workout.volumeKg > 0) ", ${workout.volumeKg.roundToInt()} kg lifted" else "") +
+                if (kcal > 0) ", about $kcal kcal" else "",
             style = MaterialTheme.typography.bodyMedium,
             color = MaterialTheme.colorScheme.onSurfaceVariant,
         )

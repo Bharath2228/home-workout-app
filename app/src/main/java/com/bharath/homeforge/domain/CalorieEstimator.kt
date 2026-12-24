@@ -20,6 +20,13 @@ object CalorieEstimator {
     private fun metOf(exercise: String): Double =
         (ExerciseFactsLibrary.forExercise(exercise)?.intensity ?: Intensity.LIFTING).met
 
+    /** About how long one set and its rest takes, to weigh exercises against each other. */
+    private fun secondsFor(exercise: String): Double {
+        val found = ExerciseLibrary.find(exercise)
+        val rest = if (found?.movement == Movement.CONDITIONING) 30.0 else 60.0
+        return rest + if (found?.eachSide == true) 70.0 else 45.0
+    }
+
     /** For doing just this exercise for [minutes], with its normal rests. */
     fun forExercise(exercise: String, bodyWeightKg: Double, minutes: Double): Double =
         activeKcal(metOf(exercise), bodyWeightKg, minutes)
@@ -32,7 +39,8 @@ object CalorieEstimator {
         if (setExercises.isEmpty()) return 0.0
         val busy = setExercises.size * MAX_MINUTES_PER_SET + WARM_UP_MINUTES
         val minutes = minOf(durationMinutes, busy).coerceIn(MIN_MINUTES, MAX_MINUTES)
-        val average = setExercises.sumOf(::metOf) / setExercises.size
+        // A 35 second cardio set with a short rest takes less of the workout than a set of lunges for each leg.
+        val average = setExercises.sumOf { metOf(it) * secondsFor(it) } / setExercises.sumOf(::secondsFor)
         val circuit = setExercises.size >= CIRCUIT_MIN_SETS && minutes / setExercises.size <= CIRCUIT_MINUTES_PER_SET
         return activeKcal(if (circuit) maxOf(average, CIRCUIT_MET) else average, bodyWeightKg, minutes)
     }

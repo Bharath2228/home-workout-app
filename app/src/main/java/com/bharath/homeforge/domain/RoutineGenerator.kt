@@ -146,10 +146,11 @@ object RoutineGenerator {
             )
             // Arms
             4 -> listOf(
-                Slot(Movement.BICEP, 3, 8..10),
-                Slot(Movement.BICEP, 3, 10..12, pick = 1),
-                Slot(Movement.TRICEP, 3, 8..10),
-                Slot(Movement.TRICEP, 3, 10..12, pick = 1),
+                // Different curls and extensions from the ones on back and chest day.
+                Slot(Movement.BICEP, 3, 8..10, pick = 2),
+                Slot(Movement.BICEP, 3, 10..12, pick = 3),
+                Slot(Movement.TRICEP, 3, 8..10, pick = 2),
+                Slot(Movement.TRICEP, 3, 10..12, pick = 3),
                 Slot(Movement.CORE, 3, 12..15, pick = 4),
             )
             // Core (and calves, which otherwise only show up on leg day)
@@ -166,10 +167,31 @@ object RoutineGenerator {
     }
 
     /** Two short cardio blocks added to the end of every plan day when the goal is weight loss. */
-    private val finisher = listOf(
-        Slot(Movement.CONDITIONING, 3, 30..40),
-        Slot(Movement.CONDITIONING, 3, 30..40, pick = 1),
+    private fun finisher(dayIndex: Int) = listOf(
+        // A different pair from the day before.
+        Slot(Movement.CONDITIONING, 3, 30..40, pick = dayIndex * 2),
+        Slot(Movement.CONDITIONING, 3, 30..40, pick = dayIndex * 2 + 1),
     )
+
+    /** Beginners start light, and six reps of a light weight does very little. */
+    private val BEGINNER_REPS = 8..10
+
+    /**
+     * The exercise a slot starts with, or null when every suitable one is already taken. When there are fewer
+     * loaded exercises than slots that day, each loaded one keeps a slot and the others fill the rest, so a
+     * chest day never ends up with push-ups alone.
+     */
+    private fun defaultExercise(slot: Slot, ordinal: Int, slots: Int, rotation: Int, defaults: List<Exercise>): Exercise? {
+        if (ordinal >= defaults.size) return null
+        val loaded = defaults.takeWhile { it.rig != null }
+        val unloaded = defaults.drop(loaded.size)
+        val split = loaded.isNotEmpty() && loaded.size < slots && unloaded.none { it.rig != null }
+        return when {
+            !split -> defaults[(slot.pick + rotation) % defaults.size]
+            ordinal < loaded.size -> loaded[(ordinal + rotation) % loaded.size]
+            else -> unloaded[(ordinal - loaded.size + rotation) % unloaded.size]
+        }
+    }
 
     /** A rough length: 45 seconds a set plus its rest, and five minutes to warm up. */
     fun estimatedMinutes(routine: Routine): Int = WorkoutShaper.estimatedMinutes(routine, circuit = false)
@@ -184,18 +206,29 @@ object RoutineGenerator {
         goal: Goal = Goal.MUSCLE_GAIN,
         level: Level = Level.INTERMEDIATE,
         noEquipment: Boolean = false,
+        pullUpBar: Boolean = true,
     ): Routine {
-        val extra = if (goal == Goal.WEIGHT_LOSS && split in Split.programs) finisher else emptyList()
+        val extra = if (goal == Goal.WEIGHT_LOSS && split in Split.programs) finisher(dayIndex) else emptyList()
         val slots = slots(split, dayIndex) + extra
-        val items = slots.mapIndexed { index, slot ->
-            val candidates = ExerciseLibrary.poolFor(slot.movement, level, noEquipment)
-            val defaults = ExerciseLibrary.defaultsFor(slot.movement, level, noEquipment, slots.count { it.movement == slot.movement })
-            val default = defaults[(slot.pick + rotation) % defaults.size]
+        val defaultPicks = slots.mapIndexed { index, slot ->
+            val count = slots.count { it.movement == slot.movement }
+            val defaults = ExerciseLibrary.defaultsFor(slot.movement, level, noEquipment, count, pullUpBar)
+            val ordinal = slots.take(index).count { it.movement == slot.movement }
+            defaultExercise(slot, ordinal, count, rotation, defaults)
+        }
+        val picks = defaultPicks.toMutableList()
+        val items = slots.mapIndexedNotNull { index, slot ->
+            val default = defaultPicks[index] ?: return@mapIndexedNotNull null
+            // A swap goes on to the next exercise this workout doesn't have yet.
+            val others = picks.filterIndexed { other, _ -> other != index }.toSet()
+            val candidates = ExerciseLibrary.poolFor(slot.movement, level, noEquipment, pullUpBar).filter { it !in others }
             val exercise = candidates[(candidates.indexOf(default) + (pickOffsets[index] ?: 0)) % candidates.size]
+            picks[index] = exercise
             // Core slots hold either seconds or reps depending on which exercise lands in them.
             val designed = when {
                 exercise.timed && slot.reps.first < 20 -> 30..45
                 !exercise.timed && slot.reps.first >= 20 -> 10..15
+                level == Level.BEGINNER && !exercise.timed && slot.reps.first < BEGINNER_REPS.first -> BEGINNER_REPS
                 else -> slot.reps
             }
             PlannedExercise(
